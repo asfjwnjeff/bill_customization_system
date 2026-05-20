@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page active" id="page-designer">
+  <div class="designer">
+    <!-- Left: Field Selector -->
+    <div class="designer-left">
+      <div class="field-selector">
+        <div class="field-search">
+          <input type="text" placeholder="搜索字段..." oninput="filterFields(this.value)" id="fieldSearch">
+        </div>
+        <div class="field-list" id="fieldList"></div>
+      </div>
+    </div>
+
+    <!-- Center: Canvas + Preview -->
+    <div class="designer-center">
+      <div class="designer-toolbar">
+        <button class="btn btn-ghost btn-sm" onclick="navTo('/')">← 返回</button>
+        <span class="sep"></span>
+        <button class="btn btn-sm btn-outline" onclick="saveTemplate()">保存模板</button>
+        <button class="btn btn-sm btn-primary" onclick="generateBill()">生成账单</button>
+        <div style="position:relative;display:inline-block;">
+          <button class="btn btn-sm btn-outline" onclick="toggleExportMenu()">导出 ▼</button>
+          <div id="exportMenu" style="display:none;position:absolute;top:100%;right:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);z-index:10;min-width:120px;">
+            <div style="padding:6px 12px;cursor:pointer;font-size:12px;" onmouseover="this.style.background='var(--primary-bg)'" onmouseout="this.style.background=''" onclick="exportBill('xlsx')">Excel (.xlsx)</div>
+          </div>
+        </div>
+        <span style="flex:1"></span>
+        <span class="guidance-tip" data-tip="查看操作帮助">?</span>
+      </div>
+
+      <div class="designer-canvas" id="designerCanvas">
+        <!-- Data Range -->
+        <div class="config-section">
+          <div class="config-section-header">数据范围 <span class="guidance-tip" data-tip="选择客户和时间周期来确定账单数据范围"></span></div>
+          <div class="config-section-body">
+            <div class="data-range">
+              <div class="field-group"><label>客户</label><select id="dataCustomer"></select></div>
+              <div class="field-group"><label>周期</label><select id="dataPeriod"></select></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter -->
+        <div class="config-section">
+          <div class="config-section-header" onclick="toggleFilter()">
+            数据筛选
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span id="filterSummaryText" style="font-size:11px;color:var(--text-muted);">未设置数据筛选，将使用全部数据</span>
+              <span id="filterArrow" style="font-size:10px;">▶</span>
+            </div>
+          </div>
+          <div class="config-section-body" id="filterBody" style="display:none;">
+            <div id="filterRoot"></div>
+            <div class="filter-estimate" id="filterEstimate">预估筛选结果：<strong>-- 条</strong></div>
+          </div>
+        </div>
+
+        <!-- Report Type -->
+        <div class="config-section">
+          <div class="config-section-body" style="padding:8px 14px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span style="font-size:12px;color:var(--text-secondary);">报表类型</span>
+              <div class="report-type-tabs">
+                <button class="report-type-tab" onclick="switchReportType('list')" data-rtype="list">清单报表</button>
+                <button class="report-type-tab active" onclick="switchReportType('group')" data-rtype="group">分组报表</button>
+                <button class="report-type-tab" onclick="switchReportType('cross')" data-rtype="cross">交叉报表</button>
+                <button class="report-type-tab disabled" data-rtype="multi" title="即将上线">多Sheet报表 <span style="font-size:10px;opacity:0.7;">即将上线</span></button>
+              </div>
+              <span class="guidance-tip" data-tip="分组报表最常用：按维度分组汇总，含小计和合计"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row Dimension -->
+        <div class="config-section">
+          <div class="config-section-header">
+            行维度 <span style="font-size:11px;color:var(--text-muted);">拖拽字段到此处设置分组/明细列</span>
+          </div>
+          <div class="config-section-body">
+            <div class="drop-zone" id="dropRow" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'row')">
+              <span class="placeholder">拖拽字段到此处配置行维度...</span>
+            </div>
+            <div class="tip" style="margin-top:4px;">💡 分组报表时：第一个字段为一级分组，依次嵌套；清单报表时不设分组</div>
+          </div>
+        </div>
+
+        <!-- Column Dimension -->
+        <div class="config-section" id="colDimSection" style="display:none;">
+          <div class="config-section-header">
+            列维度 <span style="font-size:11px;color:var(--text-muted);">交叉报表：拖拽字段到此处设置列维度</span>
+          </div>
+          <div class="config-section-body">
+            <div class="drop-zone" id="dropCol" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'col')">
+              <span class="placeholder">拖拽字段到此处配置列维度...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Value Fields -->
+        <div class="config-section">
+          <div class="config-section-header">
+            值字段 <span style="font-size:11px;color:var(--text-muted);">拖拽数值字段到此处，选择汇总方式</span>
+          </div>
+          <div class="config-section-body">
+            <div class="drop-zone" id="dropValue" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'value')">
+              <span class="placeholder">拖拽数值字段到此处...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Value Field Settings (appears when clicking a value chip) -->
+        <div class="config-section value-settings-panel" id="valueFieldSettings" style="display:none;">
+          <div class="config-section-header">
+            值字段设置
+            <span style="font-weight:600;color:var(--primary);margin-left:8px;" id="vfsFieldName">--</span>
+            <button class="btn btn-ghost btn-xs" onclick="closeValueSettings()" style="margin-left:auto;">✕</button>
+          </div>
+          <div class="config-section-body">
+            <div class="style-row">
+              <label>扩展方向</label>
+              <select id="vfsDirection" onchange="autoApplyValueSettings()">
+                <option value="column">从左到右（并列展示）</option>
+                <option value="row">从上到下（逐行展示）</option>
+              </select>
+            </div>
+            <div style="margin-top:8px;">
+              <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:4px;">汇总方式</label>
+              <div id="vfsAggOptions" class="agg-options"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sort -->
+        <div class="config-section">
+          <div class="config-section-header">排序</div>
+          <div class="config-section-body" id="sortConfig">
+            <button class="btn btn-xs btn-outline" onclick="addSort()">+ 添加排序</button>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div class="config-section preview-area">
+          <div class="preview-header">
+            <div class="tabs">
+              <span class="tab active" onclick="switchPreviewTab('sample', this)">样例数据</span>
+              <span class="tab" onclick="switchPreviewTab('full', this)">全量数据</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:11px;color:var(--text-muted);" id="previewCount">显示前 20 行</span>
+              <button class="btn btn-xs btn-outline" onclick="openPreviewPanel()">展开预览</button>
+            </div>
+          </div>
+          <div class="preview-table-wrap" id="previewTableWrap">
+            <table class="preview-table zebra" id="previewTable"></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Style Panel -->
+    <div class="designer-right style-panel" id="stylePanel">
+      <div style="padding:10px 8px;font-size:14px;font-weight:600;border-bottom:1px solid var(--border-light);">样式配置</div>
+
+      <div class="style-section">
+        <div class="style-section-header" onclick="toggleStyleSection(this)">表头样式 <span class="arrow">▼</span></div>
+        <div class="style-section-body">
+          <div class="style-row"><label>表头风格</label><select onchange="applyStyle()" id="styleHeaderStyle"><option>企业标准</option><option>简约线条</option><option>经典三线表</option></select></div>
+          <div class="style-row"><label>背景色</label><input type="color" value="#1a2fff" onchange="applyStyle()" id="styleHeaderBg"></div>
+          <div class="style-row"><label>字体</label><select onchange="applyStyle()" id="styleHeaderFont"><option>微软雅黑</option><option>宋体</option><option>黑体</option></select></div>
+          <div class="style-row"><label>字号</label><select onchange="applyStyle()" id="styleHeaderSize"><option>10pt</option><option>11pt</option><option selected>12pt</option><option>14pt</option></select></div>
+          <div class="style-row"><label>加粗</label><input type="checkbox" checked onchange="applyStyle()" id="styleHeaderBold"></div>
+        </div>
+      </div>
+
+      <div class="style-section">
+        <div class="style-section-header" onclick="toggleStyleSection(this)">正文样式 <span class="arrow">▼</span></div>
+        <div class="style-section-body">
+          <div class="style-row"><label>字体</label><select onchange="applyStyle()" id="styleBodyFont"><option>微软雅黑</option><option>宋体</option><option>等线</option></select></div>
+          <div class="style-row"><label>字号</label><select onchange="applyStyle()" id="styleBodySize"><option>9pt</option><option selected>10pt</option><option>11pt</option><option>12pt</option></select></div>
+          <div class="style-row"><label>间隔行底色</label><select onchange="applyStyle()" id="styleZebra"><option selected>浅灰条纹</option><option>浅蓝条纹</option><option>无</option></select></div>
+          <div class="style-row"><label>网格线</label><select onchange="applyStyle()" id="styleGrid"><option selected>全部</option><option>仅水平</option><option>仅垂直</option><option>无</option></select></div>
+        </div>
+      </div>
+
+      <div class="style-section">
+        <div class="style-section-header" onclick="toggleStyleSection(this)">汇总设置 <span class="arrow">▼</span></div>
+        <div class="style-section-body">
+          <div class="style-row"><label>汇总行位置</label><select onchange="applyStyle()" id="styleTotalPos"><option selected>分组底部</option><option>分组顶部</option></select></div>
+          <div class="style-row"><label>显示总计行</label><input type="checkbox" checked onchange="applyStyle()" id="styleGrandTotal"></div>
+          <div class="style-row"><label>汇总行加粗</label><input type="checkbox" checked onchange="applyStyle()" id="styleTotalBold"></div>
+        </div>
+      </div>
+
+      <div class="style-section">
+        <div class="style-section-header" onclick="toggleStyleSection(this)">分页与打印 <span class="arrow">▼</span></div>
+        <div class="style-section-body">
+          <div class="style-row"><label>每页行数</label><select onchange="applyStyle()" id="stylePageSize"><option>30</option><option selected>50</option><option>100</option></select></div>
+          <div class="style-row"><label>页眉</label><input type="text" placeholder="自定义页眉" onchange="applyStyle()" id="stylePageHeader" style="width:120px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;font-size:12px;"></div>
+          <div class="style-row"><label>冻结表头</label><input type="checkbox" checked onchange="applyStyle()" id="styleFreeze"></div>
+        </div>
+      </div>
+
+      <div class="style-section">
+        <div class="style-section-header" onclick="toggleStyleSection(this)">数据格式 <span class="arrow">▼</span></div>
+        <div class="style-section-body">
+          <div class="style-row"><label>金额格式</label><select onchange="applyStyle()" id="styleNumFormat"><option selected>千分位+2位小数</option><option>千分位+0位小数</option></select></div>
+          <div class="style-row"><label>日期格式</label><select onchange="applyStyle()" id="styleDateFormat"><option selected>YYYY-MM-DD</option><option>YYYY/MM/DD</option><option>YYYY年MM月DD日</option></select></div>
+          <div class="style-row"><label>空值显示</label><select onchange="applyStyle()" id="styleNullVal"><option selected>-</option><option>留空</option><option>0</option><option>N/A</option></select></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Full-Screen Preview Panel -->
+<div class="preview-panel-overlay" id="previewPanel" style="display:none;">
+  <div class="preview-panel">
+    <div class="preview-panel-header">
+      <span style="font-weight:600;">数据预览</span>
+      <div class="tabs" style="display:flex;gap:2px;">
+        <span class="tab active" onclick="switchPanelTab('sample', this)">样例数据</span>
+        <span class="tab" onclick="switchPanelTab('full', this)">全量数据</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="closePreviewPanel()">✕ 关闭</button>
+    </div>
+    <div class="preview-panel-body">
+      <table class="preview-table zebra" id="previewPanelTable"></table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/designer-filter.js') }}"></script>
+<script src="{{ url_for('static', filename='js/designer-core.js') }}"></script>
+<script>
+  // Pass template data from server to JS
+  const INITIAL_TEMPLATE = {{ template_data|tojson if template_data else 'null' }};
+  document.addEventListener('DOMContentLoaded', function() {
+    initDesigner();
+  });
+</script>
+{% endblock %}

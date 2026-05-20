@@ -1,0 +1,6 @@
+{
+  "web-access": {
+    "command": "npx",
+    "args": ["web-access-mcp"]
+  }
+}

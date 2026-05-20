@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON FINANCE — 金融数据终端</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --neon-cyan: #00f5ff;
+            --neon-magenta: #ff00ff;
+            --neon-amber: #ffaa00;
+            --deep-space: #050508;
+            --space-gray: #0f1117;
+            --grid-line: rgba(0, 245, 255, 0.1);
+            --text-primary: #e8f7ff;
+            --text-secondary: rgba(232, 247, 255, 0.6);
+        }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: var(--deep-space);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated background grid */
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 60px 60px;
+            animation: gridMove 20s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(60px, 60px); }
+        }
+
+        /* Noise texture overlay */
+        .noise {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: 1;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+        }
+
+        /* Glowing orb */
+        .orb {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.3;
+            pointer-events: none;
+            z-index: 0;
+            animation: orbFloat 15s ease-in-out infinite;
+        }
+
+        .orb-1 {
+            top: -200px;
+            right: -200px;
+            background: radial-gradient(circle, var(--neon-magenta), transparent);
+        }
+
+        .orb-2 {
+            bottom: -300px;
+            left: -200px;
+            background: radial-gradient(circle, var(--neon-cyan), transparent);
+            animation-delay: -7s;
+        }
+
+        @keyframes orbFloat {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(50px, 50px) scale(1.1); }
+        }
+
+        .app {
+            position: relative;
+            z-index: 2;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            padding: 24px 48px;
+            border-bottom: 1px solid var(--grid-line);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(180deg, rgba(5, 5, 8, 0.9) 0%, rgba(5, 5, 8, 0.7) 100%);
+            backdrop-filter: blur(20px);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo-mark {
+            width: 48px;
+            height: 48px;
+            border: 2px solid var(--neon-cyan);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            animation: logoPulse 3s ease-in-out infinite;
+        }
+
+        .logo-mark::before {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+            border-radius: 6px;
+            animation: logoRotate 6s linear infinite;
+        }
+
+        @keyframes logoPulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 245, 255, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(0, 245, 255, 0.6); }
+        }
+
+        @keyframes logoRotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .logo-text {
+            font-family: 'Orbitron', monospace;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 32px;
+        }
+
+        .header-stat {
+            text-align: right;
+        }
+
+        .header-stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-secondary);
+        }
+
+        .header-stat-value {
+            font-family: 'Orbitron', monospace;
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--neon-cyan);
+        }
+
+        .header-stat-value.up {
+            color: var(--neon-cyan);
+        }
+
+        .header-stat-value.down {
+            color: #ff4444;
+        }
+
+        /* Main content */
+        .main {
+            padding: 32px 48px;
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .panel {
+            background: rgba(15, 17, 23, 0.7);
+            border: 1px solid var(--grid-line);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+            opacity: 0.5;
+        }
+
+        .panel-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .panel-title::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: var(--neon-cyan);
+            border-radius: 50%;
+            animation: blink 2s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Portfolio list */
+        .portfolio-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .portfolio-item {
+            padding: 16px;
+            background: rgba(0, 245, 255, 0.03);
+            border: 1px solid rgba(0, 245, 255, 0.1);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .portfolio-item:hover {
+            background: rgba(0, 245, 255, 0.08);
+            border-color: var(--neon-cyan);
+            transform: translateX(8px);
+        }
+
+        .portfolio-item.active {
+            background: rgba(0, 245, 255, 0.1);
+            border-color: var(--neon-cyan);
+        }
+
+        .portfolio-item.active::after {
+            content: '';
+            position: absolute;
+            left: -1px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 3px;
+            height: 60%;
+            background: var(--neon-cyan);
+            border-radius: 0 3px 3px 0;
+            box-shadow: 0 0 20px var(--neon-cyan);
+        }
+
+        .portfolio-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .portfolio-name {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .portfolio-symbol {
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            color: var(--text-secondary);
+            padding: 4px 8px;
+            background: rgba(0, 245, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        .portfolio-value {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+
+        .portfolio-price {
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .portfolio-change {
+            font-size: 13px;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        .portfolio-change.up {
+            color: var(--neon-cyan);
+            background: rgba(0, 245, 255, 0.1);
+        }
+
+        .portfolio-change.down {
+            color: #ff4444;
+            background: rgba(255, 68, 68, 0.1);
+        }
+
+        /* Main content area */
+        .content {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Hero chart section */
+        .chart-panel {
+            background: rgba(15, 17, 23, 0.7);
+            border: 1px solid var(--grid-line);
+            border-radius: 20px;
+            padding: 32px;
+            backdrop-filter: blur(20px);
+            position: relative;
+            min-height: 400px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 32px;
+        }
+
+        .chart-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 32px;
+            font-weight: 700;
+        }
+
+        .chart-price {
+            font-family: 'Orbitron', monospace;
+            font-size: 48px;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .chart-change {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            padding: 8px 16px;
+            background: rgba(0, 245, 255, 0.1);
+            border: 1px solid var(--neon-cyan);
+            border-radius: 8px;
+            color: var(--neon-cyan);
+            margin-left: 16px;
+        }
+
+        .time-range {
+            display: flex;
+            gap: 8px;
+        }
+
+        .time-btn {
+            padding: 10px 20px;
+            background: transparent;
+            border: 1px solid var(--grid-line);
+            color: var(--text-secondary);
+            font-family: 'Orbitron', monospace;
+            font-size: 12px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .time-btn:hover {
+            border-color: var(--neon-cyan);
+            color: var(--text-primary);
+        }
+
+        .time-btn.active {
+            background: linear-gradient(135deg, rgba(0, 245, 255, 0.2), rgba(255, 0, 255, 0.1));
+            border-color: var(--neon-cyan);
+            color: var(--neon-cyan);
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.2);
+        }
+
+        /* Chart canvas */
+        .chart-container {
+            position: relative;
+            height: 280px;
+            margin-top: 24px;
+        }
+
+        .chart-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Grid of stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+        }
+
+        .stat-card {
+            background: rgba(15, 17, 23, 0.7);
+            border: 1px solid var(--grid-line);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-8px);
+            border-color: var(--neon-cyan);
+            box-shadow: 0 20px 60px rgba(0, 245, 255, 0.1);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, rgba(0, 245, 255, 0.1), rgba(255, 0, 255, 0.05));
+            border: 1px solid rgba(0, 245, 255, 0.2);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', monospace;
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        .stat-trend {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--neon-cyan);
+        }
+
+        .stat-trend-bar {
+            flex: 1;
+            height: 4px;
+            background: rgba(0, 245, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .stat-trend-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+            border-radius: 2px;
+            animation: fillGrow 2s ease-out;
+        }
+
+        @keyframes fillGrow {
+            from { width: 0; }
+        }
+
+        /* Mini charts row */
+        .mini-charts {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+        }
+
+        .mini-chart {
+            background: rgba(15, 17, 23, 0.7);
+            border: 1px solid var(--grid-line);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(20px);
+        }
+
+        .mini-chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .mini-chart-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+
+        .mini-chart-value {
+            font-family: 'Orbitron', monospace;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--neon-amber);
+        }
+
+        .mini-chart-svg {
+            width: 100%;
+            height: 120px;
+        }
+
+        /* Live ticker */
+        .ticker {
+            background: rgba(0, 245, 255, 0.05);
+            border-top: 1px solid var(--grid-line);
+            border-bottom: 1px solid var(--grid-line);
+            padding: 16px 0;
+            overflow: hidden;
+            margin: 0 -48px;
+        }
+
+        .ticker-content {
+            display: flex;
+            gap: 64px;
+            animation: tickerScroll 30s linear infinite;
+            white-space: nowrap;
+            padding: 0 48px;
+        }
+
+        @keyframes tickerScroll {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50%); }
+        }
+
+        .ticker-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .ticker-symbol {
+            font-family: 'Orbitron', monospace;
+            font-size: 14px;
+            color: var(--neon-cyan);
+        }
+
+        .ticker-price {
+            font-family: 'Orbitron', monospace;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .ticker-change {
+            font-size: 13px;
+        }
+
+        .ticker-change.up { color: var(--neon-cyan); }
+        .ticker-change.down { color: #ff4444; }
+
+        /* Page load animation */
+        .fade-in {
+            opacity: 0;
+            animation: fadeIn 0.8s ease forwards;
+        }
+
+        .fade-in-1 { animation-delay: 0.1s; }
+        .fade-in-2 { animation-delay: 0.2s; }
+        .fade-in-3 { animation-delay: 0.3s; }
+        .fade-in-4 { animation-delay: 0.4s; }
+        .fade-in-5 { animation-delay: 0.5s; }
+        .fade-in-6 { animation-delay: 0.6s; }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        /* Scan line effect */
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+            opacity: 0.3;
+            pointer-events: none;
+            z-index: 100;
+            animation: scanline 4s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100vh); }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="noise"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="scanline"></div>
+
+    <div class="app">
+        <header class="header fade-in">
+            <div class="logo">
+                <div class="logo-mark"></div>
+                <span class="logo-text">NEON FINANCE</span>
+            </div>
+            <div class="header-stats">
+                <div class="header-stat">
+                    <div class="header-stat-label">市场指数</div>
+                    <div class="header-stat-value up">5,847.32</div>
+                </div>
+                <div class="header-stat">
+                    <div class="header-stat-label">24h 交易量</div>
+                    <div class="header-stat-value">¥2.4T</div>
+                </div>
+                <div class="header-stat">
+                    <div class="header-stat-label">系统时间</div>
+                    <div class="header-stat-value" id="clock">--:--:--</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="ticker">
+            <div class="ticker-content" id="ticker">
+                <!-- Ticker items will be populated by JS -->
+            </div>
+        </div>
+
+        <main class="main">
+            <aside class="sidebar fade-in fade-in-1">
+                <div class="panel">
+                    <h3 class="panel-title">投资组合</h3>
+                    <div class="portfolio-list" id="portfolioList">
+                        <!-- Portfolio items will be populated -->
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3 class="panel-title">快速操作</h3>
+                    <div style="display: grid; gap: 12px;">
+                        <button class="time-btn" style="width: 100%; justify-content: center; display: flex;" onclick="showToast('交易功能已触发')">
+                            快速交易
+                        </button>
+                        <button class="time-btn" style="width: 100%; justify-content: center; display: flex;" onclick="showToast('分析报告生成中...')">
+                            生成报告
+                        </button>
+                        <button class="time-btn" style="width: 100%; justify-content: center; display: flex;" onclick="showToast('风险扫描启动')">
+                            风险扫描
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="content">
+                <div class="chart-panel fade-in fade-in-2">
+                    <div class="chart-header">
+                        <div>
+                            <div class="chart-title">量子科技集团</div>
+                            <div style="margin-top: 8px;">
+                                <span class="chart-price" id="mainPrice">¥4,582.50</span>
+                                <span class="chart-change" id="mainChange">
+                                    <span>+12.4%</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="time-range">
+                            <button class="time-btn">1H</button>
+                            <button class="time-btn active">24H</button>
+                            <button class="time-btn">7D</button>
+                            <button class="time-btn">1M</button>
+                            <button class="time-btn">1Y</button>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg class="chart-canvas" id="mainChart" viewBox="0 0 800 280" preserveAspectRatio="none">
+                            <!-- Chart will be drawn by JS -->
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="stats-grid fade-in fade-in-3">
+                    <div class="stat-card">
+                        <div class="stat-icon">📊</div>
+                        <div class="stat-label">总市值</div>
+                        <div class="stat-value">¥8.47M</div>
+                        <div class="stat-trend">
+                            <div class="stat-trend-bar">
+                                <div class="stat-trend-fill" style="width: 85%;"></div>
+                            </div>
+                            <span>+23.5%</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">⚡</div>
+                        <div class="stat-label">今日收益</div>
+                        <div class="stat-value" style="color: var(--neon-cyan);">+¥12.4K</div>
+                        <div class="stat-trend">
+                            <div class="stat-trend-bar">
+                                <div class="stat-trend-fill" style="width: 72%;"></div>
+                            </div>
+                            <span>+8.2%</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🎯</div>
+                        <div class="stat-label">持仓数量</div>
+                        <div class="stat-value">24</div>
+                        <div class="stat-trend">
+                            <div class="stat-trend-bar">
+                                <div class="stat-trend-fill" style="width: 60%;"></div>
+                            </div>
+                            <span>3 新增</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🛡️</div>
+                        <div class="stat-label">风险等级</div>
+                        <div class="stat-value" style="color: var(--neon-amber);">中等</div>
+                        <div class="stat-trend">
+                            <div class="stat-trend-bar">
+                                <div class="stat-trend-fill" style="width: 45%;"></div>
+                            </div>
+                            <span>稳定</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mini-charts fade-in fade-in-4">
+                    <div class="mini-chart">
+                        <div class="mini-chart-header">
+                            <span class="mini-chart-title">交易量趋势</span>
+                            <span class="mini-chart-value">¥847.5K</span>
+                        </div>
+                        <svg class="mini-chart-svg" id="volumeChart" viewBox="0 0 400 120" preserveAspectRatio="none">
+                        </svg>
+                    </div>
+                    <div class="mini-chart">
+                        <div class="mini-chart-header">
+                            <span class="mini-chart-title">市场情绪</span>
+                            <span class="mini-chart-value" style="color: var(--neon-cyan);">贪婪</span>
+                        </div>
+                        <svg class="mini-chart-svg" id="sentimentChart" viewBox="0 0 400 120" preserveAspectRatio="none">
+                        </svg>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // Data
+        const portfolioData = [
+            { name: '量子科技集团', symbol: 'QNTM', price: 4582.50, change: 12.4, up: true },
+            { name: '星云数据系统', symbol: 'NBLN', price: 1287.30, change: -2.3, up: false },
+            { name: '极光金融', symbol: 'AURO', price: 689.45, change: 5.7, up: true },
+            { name: '矩阵芯片', symbol: 'MTXC', price: 3241.20, change: 8.9, up: true },
+            { name: '合成生物科技', symbol: 'SYNB', price: 956.80, change: -1.2, up: false },
+        ];
+
+        const tickerData = [
+            { symbol: 'QNTM', price: 4582.50, change: 12.4, up: true },
+            { symbol: 'NBLN', price: 1287.30, change: -2.3, up: false },
+            { symbol: 'AURO', price: 689.45, change: 5.7, up: true },
+            { symbol: 'MTXC', price: 3241.20, change: 8.9, up: true },
+            { symbol: 'SYNB', price: 956.80, change: -1.2, up: false },
+            { symbol: 'CRBN', price: 2341.10, change: 15.3, up: true },
+            { symbol: 'NVRL', price: 567.90, change: -4.1, up: false },
+            { symbol: 'PLSM', price: 1890.25, change: 7.8, up: true },
+        ];
+
+        // Render portfolio
+        function renderPortfolio() {
+            const list = document.getElementById('portfolioList');
+            list.innerHTML = portfolioData.map((item, index) => `
+                <div class="portfolio-item ${index === 0 ? 'active' : ''}" onclick="selectPortfolio(${index})">
+                    <div class="portfolio-header">
+                        <span class="portfolio-name">${item.name}</span>
+                        <span class="portfolio-symbol">${item.symbol}</span>
+                    </div>
+                    <div class="portfolio-value">
+                        <span class="portfolio-price">¥${item.price.toLocaleString()}</span>
+                        <span class="portfolio-change ${item.up ? 'up' : 'down'}">
+                            ${item.up ? '▲' : '▼'} ${Math.abs(item.change)}%
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function selectPortfolio(index) {
+            document.querySelectorAll('.portfolio-item').forEach((el, i) => {
+                el.classList.toggle('active', i === index);
+            });
+            const item = portfolioData[index];
+            document.getElementById('mainPrice').textContent = `¥${item.price.toLocaleString()}`;
+            document.getElementById('mainChange').innerHTML = `<span>${item.up ? '+' : ''}${item.change}%</span>`;
+            document.getElementById('mainChange').style.color = item.up ? 'var(--neon-cyan)' : '#ff4444';
+            document.getElementById('mainChange').style.borderColor = item.up ? 'var(--neon-cyan)' : '#ff4444';
+            document.getElementById('mainChange').style.background = item.up ? 'rgba(0, 245, 255, 0.1)' : 'rgba(255, 68, 68, 0.1)';
+        }
+
+        // Render ticker
+        function renderTicker() {
+            const ticker = document.getElementById('ticker');
+            const items = [...tickerData, ...tickerData].map(item => `
+                <div class="ticker-item">
+                    <span class="ticker-symbol">${item.symbol}</span>
+                    <span class="ticker-price">¥${item.price.toLocaleString()}</span>
+                    <span class="ticker-change ${item.up ? 'up' : 'down'}">${item.up ? '▲' : '▼'} ${Math.abs(item.change)}%</span>
+                </div>
+            `).join('');
+            ticker.innerHTML = items;
+        }
+
+        // Draw main chart
+        function drawMainChart() {
+            const svg = document.getElementById('mainChart');
+            const points = [];
+            for (let i = 0; i < 60; i++) {
+                const x = (i / 59) * 800;
+                const y = 140 + Math.sin(i * 0.2) * 60 + Math.random() * 30 - 15 + (i * 1.5);
+                points.push(`${x},${Math.max(20, Math.min(260, y))}`);
+            }
+
+            const pathD = `M ${points.map(p => p.split(',')).map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ')}`;
+            const areaD = pathD + ' L 800,280 L 0,280 Z';
+
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="chartGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" style="stop-color: rgb(0, 245, 255); stop-opacity: 0.4" />
+                        <stop offset="100%" style="stop-color: rgb(0, 245, 255); stop-opacity: 0" />
+                    </linearGradient>
+                    <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color: rgb(0, 245, 255)" />
+                        <stop offset="50%" style="stop-color: rgb(255, 0, 255)" />
+                        <stop offset="100%" style="stop-color: rgb(0, 245, 255)" />
+                    </linearGradient>
+                    <filter id="glow">
+                        <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+                        <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                </defs>
+
+                <!-- Grid lines -->
+                ${[0, 1, 2, 3, 4].map(i => `<line x1="0" y1="${i * 70}" x2="800" y2="${i * 70}" stroke="rgba(0, 245, 255, 0.05)" stroke-width="1"/>`).join('')}
+
+                <!-- Area fill -->
+                <path d="${areaD}" fill="url(#chartGradient)" />
+
+                <!-- Line -->
+                <path d="${pathD}" fill="none" stroke="url(#lineGradient)" stroke-width="3" filter="url(#glow)" />
+
+                <!-- Animated dots -->
+                ${[10, 25, 40, 55].map(i => {
+                    const [x, y] = points[i].split(',');
+                    return `<circle cx="${x}" cy="${y}" r="6" fill="rgb(0, 245, 255)" filter="url(#glow)">
+                        <animate attributeName="r" values="4;8;4" dur="2s" repeatCount="indefinite"/>
+                        <animate attributeName="opacity" values="1;0.5;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>`;
+                }).join('')}
+            `;
+        }
+
+        // Draw volume chart
+        function drawVolumeChart() {
+            const svg = document.getElementById('volumeChart');
+            const bars = [];
+            for (let i = 0; i < 30; i++) {
+                const height = 20 + Math.random() * 80;
+                bars.push({ x: i * 14, height });
+            }
+
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="barGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" style="stop-color: rgb(255, 170, 0)" />
+                        <stop offset="100%" style="stop-color: rgb(255, 170, 0); stop-opacity: 0.3" />
+                    </linearGradient>
+                </defs>
+                ${bars.map((bar, i) => `
+                    <rect x="${bar.x}" y="${120 - bar.height}" width="10" height="${bar.height}" fill="url(#barGradient)" rx="2">
+                        <animate attributeName="height" from="0" to="${bar.height}" dur="${0.5 + i * 0.03}s" fill="freeze" calcMode="spline" keySplines="0.2 0.8 0.2 1"/>
+                        <animate attributeName="y" from="120" to="${120 - bar.height}" dur="${0.5 + i * 0.03}s" fill="freeze" calcMode="spline" keySplines="0.2 0.8 0.2 1"/>
+                    </rect>
+                `).join('')}
+            `;
+        }
+
+        // Draw sentiment chart
+        function drawSentimentChart() {
+            const svg = document.getElementById('sentimentChart');
+            const points = [];
+            for (let i = 0; i < 40; i++) {
+                const x = (i / 39) * 400;
+                const y = 60 + Math.sin(i * 0.3) * 40 + Math.random() * 10;
+                points.push(`${x},${y}`);
+            }
+
+            const pathD = `M ${points.map(p => p.split(',')).map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ')}`;
+
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="sentimentGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color: rgb(255, 68, 68)" />
+                        <stop offset="50%" style="stop-color: rgb(255, 170, 0)" />
+                        <stop offset="100%" style="stop-color: rgb(0, 245, 255)" />
+                    </linearGradient>
+                </defs>
+                <path d="${pathD}" fill="none" stroke="url(#sentimentGradient)" stroke-width="4" stroke-linecap="round" />
+                <circle cx="380" cy="${points[39].split(',')[1]}" r="8" fill="rgb(0, 245, 255)">
+                    <animate attributeName="r" values="6;12;6" dur="2s" repeatCount="indefinite"/>
+                </circle>
+            `;
+        }
+
+        // Clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
+        }
+
+        // Toast notification
+        function showToast(message) {
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                bottom: 32px;
+                right: 32px;
+                background: rgba(15, 17, 23, 0.95);
+                border: 1px solid var(--neon-cyan);
+                color: var(--neon-cyan);
+                padding: 16px 24px;
+                border-radius: 12px;
+                font-family: 'Orbitron', monospace;
+                font-size: 14px;
+                z-index: 1000;
+                animation: toastIn 0.3s ease;
+                box-shadow: 0 0 40px rgba(0, 245, 255, 0.2);
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.animation = 'toastOut 0.3s ease forwards';
+                setTimeout(() => toast.remove(), 300);
+            }, 2000);
+        }
+
+        // Add toast animations
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes toastIn { from { transform: translateY(100px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+            @keyframes toastOut { from { transform: translateY(0); opacity: 1; } to { transform: translateY(100px); opacity: 0; } }
+        `;
+        document.head.appendChild(style);
+
+        // Time range buttons
+        document.querySelectorAll('.time-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                if (this.closest('.time-range')) {
+                    document.querySelectorAll('.time-range .time-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    drawMainChart();
+                }
+            });
+        });
+
+        // Price simulation
+        function simulatePrice() {
+            const current = portfolioData[0].price;
+            const change = (Math.random() - 0.48) * 10;
+            portfolioData[0].price = Math.max(1000, current + change);
+            portfolioData[0].change = Math.min(20, Math.max(-20, portfolioData[0].change + (Math.random() - 0.5)));
+            document.getElementById('mainPrice').textContent = `¥${portfolioData[0].price.toFixed(2)}`;
+        }
+
+        // Initialize
+        renderPortfolio();
+        renderTicker();
+        drawMainChart();
+        drawVolumeChart();
+        drawSentimentChart();
+        updateClock();
+
+        setInterval(updateClock, 1000);
+        setInterval(simulatePrice, 2000);
+
+        // Redraw charts periodically
+        setInterval(() => {
+            drawMainChart();
+        }, 5000);
+    </script>
+</body>
+</html>

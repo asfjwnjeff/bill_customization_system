@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:www.salesforce.com)",
+      "WebFetch(domain:www.lightningdesignsystem.com)",
+      "WebFetch(domain:www.hubspot.com)",
+      "WebFetch(domain:www.fxiaoke.com)",
+      "WebFetch(domain:www.xiaoshouyi.com)",
+      "WebFetch(domain:www.yonyou.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(claude mcp *)",
+      "Bash(claude.cmd mcp *)",
+      "Bash(npx claude *)",
+      "Read(//c/Users/Administrator/.claude/**)",
+      "WebFetch(domain:docs.anthropic.com)",
+      "Read(//c/Users/Administrator/**)",
+      "Bash(where claude *)",
+      "Bash(echo 'const fs = require\\(\"fs\"\\); const content = fs.readFileSync\\(\"d:/金融组文件/CIM系统/CIM-Prototype.html\", \"utf8\"\\); console.log\\(\"文件总字符数:\", content.length\\); console.log\\(\"文件总行数:\", content.split\\(\"\\\\\\\\n\"\\).length\\);')",
+      "Bash(node)",
+      "Bash(dir \"d:\\\\金融组文件\\\\CIM系统\\\\CIM-Prototype.html\")",
+      "Bash(python \"d:\\\\金融组文件\\\\CIM系统\\\\debug_line2.py\")",
+      "Bash(python \"d:\\\\金融组文件\\\\CIM系统\\\\fix_quotes.py\")",
+      "Bash(pip install *)",
+      "Bash(pip list *)"
+    ]
+  }
+}

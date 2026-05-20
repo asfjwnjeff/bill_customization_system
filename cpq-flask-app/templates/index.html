@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page active" id="page-templates">
+  <div class="breadcrumb">
+    <span>账单管理</span> <span class="sep">></span>
+    <span>定制化账单制作</span> <span class="sep">></span>
+    <span>我的模板</span>
+  </div>
+  <div class="page-header">
+    <div>
+      <h2>定制化账单制作</h2>
+      <p class="subtitle">选择模板开始制作账单，或将配置保存为模板以便复用</p>
+    </div>
+    <button class="btn btn-primary" onclick="startDesigner('blank')">+ 空白新建</button>
+  </div>
+
+  <!-- Example Templates -->
+  <div class="section-title">示例模板 <span class="badge">了解每种报表类型</span></div>
+  <div class="example-grid" id="exampleGrid">
+    <div class="example-card" onclick="startDesigner('example-list')">
+      <span class="type-tag list">清单报表</span>
+      <h4>报关费用明细清单</h4>
+      <p>逐行展示每笔费用明细，无分类汇总，适合逐票核对和费用明细导出</p>
+      <div class="card-meta">字段：业务编号、日期、费用分类、费用项、金额…</div>
+    </div>
+    <div class="example-card" onclick="startDesigner('example-group')">
+      <span class="type-tag group">分组报表</span>
+      <h4>费用分类汇总账单</h4>
+      <p>按费用分类→费用项两级分组，汇总金额，含小计和总计。最常用类型</p>
+      <div class="card-meta">分组：费用分类→费用项 | 值：合计(SUM)</div>
+    </div>
+    <div class="example-card" onclick="startDesigner('example-cross')">
+      <span class="type-tag cross">交叉报表</span>
+      <h4>客户费用交叉分析表</h4>
+      <p>行=费用分类，列=客户，交叉格为金额合计，含行列汇总</p>
+      <div class="card-meta">行：费用分类 | 列：客户 | 值：合计(SUM)</div>
+    </div>
+    <div class="example-card coming-soon">
+      <span class="type-tag multi">多Sheet报表</span>
+      <h4>综合账单包</h4>
+      <p>Sheet1分组汇总 + Sheet2清单明细 + Sheet3交叉分析，统一导出</p>
+      <div class="card-meta">3个Sheet独立配置，一键生成综合账单</div>
+    </div>
+  </div>
+
+  <!-- My Templates -->
+  <div class="section-title">我的模板 <span class="badge" id="myTemplateCount">0</span></div>
+  <div class="card">
+    <div id="myTemplatesTable" style="display:none;">
+      <table class="data-table">
+        <thead><tr><th>模板名称</th><th>报表类型</th><th>创建时间</th><th>修改时间</th><th>操作</th></tr></thead>
+        <tbody id="myTemplatesBody"></tbody>
+      </table>
+    </div>
+    <div id="myTemplatesEmpty" class="empty-state">
+      <div class="icon">📄</div>
+      <h4>还没有保存过模板</h4>
+      <p>选择一个示例模板开始，或点击「空白新建」从零设计账单</p>
+      <button class="btn btn-outline btn-sm" onclick="startDesigner('example-group')">使用示例模板</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/templates.js') }}"></script>
+{% endblock %}

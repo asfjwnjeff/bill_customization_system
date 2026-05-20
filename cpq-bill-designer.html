@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPQ 定制化账单制作</title>
+<style>
+/* ========== CSS Variables & Reset ========== */
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-alt: #f8f9fc;
+  --border: #e2e7f0;
+  --border-light: #eef1f6;
+  --text: #1a1f2e;
+  --text-secondary: #5f6b7f;
+  --text-muted: #909aaf;
+  --primary: #1a2fff;
+  --primary-hover: #1526d9;
+  --primary-light: #e8ebff;
+  --primary-bg: #f0f2ff;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.06);
+  --shadow: 0 2px 8px rgba(0,0,0,.08);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,.12);
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --transition: 0.2s cubic-bezier(.4,0,.2,1);
+  --font: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); min-width: 1280px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+a { color: var(--primary); text-decoration: none; }
+button { font-family: inherit; cursor: pointer; border: none; outline: none; }
+input, select, textarea { font-family: inherit; outline: none; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c4cdd9; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #a0aab8; }
+
+/* ========== Layout ========== */
+.app { display: flex; flex-direction: column; height: 100vh; }
+.top-nav { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.top-nav .logo { font-size: 16px; font-weight: 700; color: var(--primary); letter-spacing: -0.5px; }
+.top-nav .nav-links { display: flex; gap: 4px; }
+.top-nav .nav-links a { padding: 6px 14px; border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 13px; transition: var(--transition); }
+.top-nav .nav-links a:hover, .top-nav .nav-links a.active { background: var(--primary-bg); color: var(--primary); }
+.top-nav .user-info { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+.top-nav .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+.main-content { flex: 1; overflow: auto; padding: 20px 24px; }
+
+/* ========== Page Switching ========== */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ========== Breadcrumb ========== */
+.breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
+.breadcrumb span { color: var(--text-secondary); }
+.breadcrumb .sep { color: #c0c7d4; }
+
+/* ========== Page Header ========== */
+.page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+.page-header h2 { font-size: 20px; font-weight: 700; color: var(--text); }
+.page-header .subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+/* ========== Buttons ========== */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 13px; font-weight: 500; border-radius: var(--radius-sm); transition: var(--transition); white-space: nowrap; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-outline { background: var(--surface); color: var(--text-secondary); border: 1px solid var(--border); }
+.btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-bg); }
+.btn-ghost { background: transparent; color: var(--text-secondary); }
+.btn-ghost:hover { background: var(--surface-alt); color: var(--text); }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.btn-xs { padding: 2px 8px; font-size: 11px; border-radius: 4px; }
+.btn-icon { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); }
+.btn-danger { color: var(--danger); }
+.btn-danger:hover { background: #fef2f2; }
+
+/* ========== Cards ========== */
+.card { background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); }
+.card-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-light); }
+.card-header h3 { font-size: 14px; font-weight: 600; }
+.card-body { padding: 18px; }
+
+/* ========== Template Gallery ========== */
+.section-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.section-title .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--primary-bg); color: var(--primary); font-weight: 500; }
+.example-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+.example-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; cursor: pointer; transition: var(--transition); position: relative; overflow: hidden; }
+.example-card:hover { border-color: var(--primary); box-shadow: var(--shadow); transform: translateY(-1px); }
+.example-card .type-tag { display: inline-block; font-size: 11px; padding: 3px 10px; border-radius: 10px; font-weight: 500; margin-bottom: 10px; }
+.example-card .type-tag.list { background: #e8f5e9; color: #2e7d32; }
+.example-card .type-tag.group { background: #e3f2fd; color: #1565c0; }
+.example-card .type-tag.cross { background: #fff3e0; color: #e65100; }
+.example-card .type-tag.multi { background: #f3e5f5; color: #7b1fa2; }
+.example-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.example-card p { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px; }
+.example-card .card-meta { font-size: 11px; color: var(--text-muted); }
+
+/* ========== Table ========== */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th { text-align: left; padding: 10px 14px; background: var(--surface-alt); color: var(--text-secondary); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.data-table td { padding: 10px 14px; border-bottom: 1px solid var(--border-light); color: var(--text); }
+.data-table tr:hover td { background: var(--primary-bg); }
+.data-table .actions { display: flex; gap: 6px; }
+
+/* ========== Empty State ========== */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; text-align: center; }
+.empty-state .icon { font-size: 40px; margin-bottom: 12px; opacity: .5; }
+.empty-state h4 { font-size: 15px; color: var(--text-secondary); margin-bottom: 4px; }
+.empty-state p { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+
+/* ========== Designer Layout ========== */
+.designer { display: flex; gap: 0; height: calc(100vh - 108px); }
+.designer-left { width: 220px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.designer-center { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; background: var(--bg); }
+.designer-right { width: 260px; flex-shrink: 0; background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; }
+
+/* ========== Field Selector ========== */
+.field-selector { display: flex; flex-direction: column; height: 100%; }
+.field-search { padding: 10px; border-bottom: 1px solid var(--border-light); }
+.field-search input { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; background: var(--surface-alt); }
+.field-search input:focus { border-color: var(--primary); background: var(--surface); }
+.field-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+.field-category { border-bottom: 1px solid var(--border-light); }
+.field-cat-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-secondary); user-select: none; }
+.field-cat-header:hover { background: var(--surface-alt); }
+.field-cat-header .arrow { font-size: 10px; transition: var(--transition); }
+.field-cat-header.collapsed .arrow { transform: rotate(-90deg); }
+.field-cat-body { padding: 0 0 6px; }
+.field-cat-header.collapsed + .field-cat-body { display: none; }
+.field-item { padding: 4px 12px 4px 20px; font-size: 12px; color: var(--text); cursor: grab; user-select: none; transition: var(--transition); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.field-item:hover { background: var(--primary-bg); color: var(--primary); }
+.field-item:active { cursor: grabbing; }
+.field-item .field-icon { font-size: 10px; opacity: .5; }
+.field-item.recent { font-weight: 500; }
+.recent-section { padding: 8px 12px 4px; }
+.recent-section .label { font-size: 11px; color: var(--text-muted); font-weight: 500; margin-bottom: 4px; }
+
+/* ========== Drag Drop Zones ========== */
+.designer-toolbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.designer-toolbar .sep { width: 1px; height: 20px; background: var(--border); }
+.designer-canvas { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* Config section */
+.config-section { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); }
+.config-section-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border-light); cursor: pointer; font-size: 13px; font-weight: 600; }
+.config-section-header:hover { background: var(--surface-alt); }
+.config-section-body { padding: 12px 14px; }
+
+/* Data range */
+.data-range { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.data-range .field-group { display: flex; align-items: center; gap: 6px; }
+.data-range label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.data-range select, .data-range input { padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; background: var(--surface); }
+
+/* Filter summary */
+.filter-summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--primary-bg); border-radius: var(--radius-sm); font-size: 12px; color: var(--primary); cursor: pointer; }
+.filter-summary .count { font-weight: 600; }
+
+/* Filter Builder */
+.filter-builder { display: none; }
+.filter-builder.open { display: block; }
+.filter-group { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin: 8px 0; }
+.filter-group .group-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.filter-group .group-header .logic-toggle { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer; background: var(--primary); color: #fff; border: none; }
+.filter-group .group-header .logic-toggle.or { background: #f59e0b; }
+.filter-group .group-header .group-label { font-size: 12px; color: var(--text-muted); }
+.filter-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; margin: 2px 0; }
+.filter-row select, .filter-row input { padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; background: var(--surface); }
+.filter-row select { min-width: 100px; }
+.filter-row input { min-width: 120px; }
+.filter-row .logic-connector { font-size: 11px; color: var(--text-muted); font-weight: 600; min-width: 28px; text-align: center; }
+.filter-actions { display: flex; gap: 6px; margin-top: 8px; }
+.sub-group { margin-left: 20px; border-left: 2px solid var(--primary-light); padding-left: 12px; }
+
+/* Drop zone */
+.drop-zone { min-height: 44px; border: 2px dashed var(--border); border-radius: var(--radius); display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; transition: var(--transition); }
+.drop-zone.drag-over { border-color: var(--primary); background: var(--primary-bg); }
+.drop-zone .placeholder { font-size: 12px; color: var(--text-muted); pointer-events: none; }
+.drop-zone .tip { font-size: 11px; color: var(--text-muted); font-style: italic; margin-top: 2px; width: 100%; text-align: center; }
+
+/* Dropped field chip */
+.field-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--primary-bg); border: 1px solid var(--primary-light); border-radius: 20px; font-size: 12px; color: var(--primary); font-weight: 500; cursor: default; }
+.field-chip .subtotal-toggle { cursor: pointer; font-size: 10px; padding: 1px 5px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.field-chip .subtotal-toggle.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.field-chip .remove { cursor: pointer; font-size: 14px; opacity: .5; margin-left: 2px; }
+.field-chip .remove:hover { opacity: 1; color: var(--danger); }
+.field-chip.drag-sort { cursor: grab; }
+
+/* Value field chip */
+.value-chip { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.value-chip .agg-type { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: #d1fae5; }
+
+/* Report type tabs */
+.report-type-tabs { display: flex; gap: 0; }
+.report-type-tab { padding: 8px 16px; font-size: 13px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; transition: var(--transition); }
+.report-type-tab:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.report-type-tab:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.report-type-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.report-type-tab:not(.active):hover { background: var(--primary-bg); }
+
+/* Preview area */
+.preview-area { flex: 1; display: flex; flex-direction: column; min-height: 200px; }
+.preview-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--border-light); }
+.preview-header .tabs { display: flex; gap: 2px; }
+.preview-header .tab { padding: 4px 12px; font-size: 12px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-secondary); }
+.preview-header .tab.active { background: var(--primary-bg); color: var(--primary); font-weight: 500; }
+.preview-table-wrap { flex: 1; overflow: auto; padding: 8px; }
+.preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.preview-table th { position: sticky; top: 0; padding: 8px 10px; background: #eef2ff; font-weight: 600; color: var(--text); border-bottom: 2px solid var(--border); text-align: left; white-space: nowrap; z-index: 1; }
+.preview-table td { padding: 7px 10px; border-bottom: 1px solid var(--border-light); }
+.preview-table .total-row td { font-weight: 700; background: #f8f9fc; border-top: 1px solid var(--border); }
+.preview-table .subtotal-row td { font-weight: 600; background: #fafbfc; }
+.preview-table .zebra tr:nth-child(even) td { background: #fafbfd; }
+
+/* Style panel */
+.style-panel { padding: 10px; }
+.style-section { border-bottom: 1px solid var(--border-light); }
+.style-section-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.style-section-header .arrow { font-size: 10px; transition: var(--transition); }
+.style-section-header.collapsed .arrow { transform: rotate(-90deg); }
+.style-section-body { padding: 0 8px 12px; }
+.style-section-header.collapsed + .style-section-body { display: none; }
+.style-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; }
+.style-row label { font-size: 12px; color: var(--text-secondary); }
+.style-row select, .style-row input[type="number"] { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12px; width: 120px; }
+.style-row input[type="color"] { width: 32px; height: 24px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; padding: 1px; }
+.style-row input[type="checkbox"] { margin-right: 4px; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,.4); z-index: 1000; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); width: 420px; max-width: 90vw; overflow: hidden; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.modal-header h3 { font-size: 15px; font-weight: 600; }
+.modal-body { padding: 20px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); }
+.modal .form-group { margin-bottom: 14px; }
+.modal .form-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; color: var(--text-secondary); }
+.modal .form-group input { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; }
+.modal .form-group input:focus { border-color: var(--primary); }
+
+/* Toast */
+.toast { position: fixed; top: 60px; right: 24px; padding: 10px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 13px; z-index: 2000; opacity: 0; transform: translateY(-8px); transition: var(--transition); pointer-events: none; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.success { border-left: 3px solid var(--success); }
+.toast.warning { border-left: 3px solid var(--warning); }
+
+/* Guidance tooltip */
+.guidance-tip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--border); color: var(--text-muted); font-size: 10px; cursor: help; position: relative; }
+.guidance-tip:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 6px 10px; background: var(--text); color: #fff; font-size: 11px; border-radius: var(--radius-sm); white-space: nowrap; z-index: 10; pointer-events: none; }
+
+/* Sort config row */
+.sort-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+
+/* Multi-sheet tabs */
+.sheet-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.sheet-tab { padding: 6px 14px; font-size: 12px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; cursor: pointer; background: var(--surface-alt); color: var(--text-secondary); border: 1px solid transparent; border-bottom: none; }
+.sheet-tab.active { background: var(--surface); border-color: var(--border); color: var(--text); font-weight: 500; }
+.sheet-tab .sheet-remove { margin-left: 4px; opacity: .4; cursor: pointer; font-size: 11px; }
+.sheet-tab .sheet-remove:hover { opacity: 1; color: var(--danger); }
+
+/* Filter estimate */
+.filter-estimate { font-size: 12px; color: var(--text-muted); padding: 8px 0 4px; text-align: right; border-top: 1px solid var(--border-light); margin-top: 8px; }
+.filter-estimate strong { color: var(--primary); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Navigation -->
+  <nav class="top-nav">
+    <div class="logo">CPQ 报价计费系统</div>
+    <div class="nav-links">
+      <a href="#" onclick="navTo('templates')" class="active" data-nav="templates">定制化账单制作</a>
+      <a href="#" onclick="navTo('bill-list')" data-nav="bill-list">账单列表</a>
+    </div>
+    <div class="user-info">
+      <span>客服-张小明</span>
+      <div class="avatar">张</div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="main-content" id="mainContent">
+    <!-- ====== PAGE: Template Gallery ====== -->
+    <div class="page active" id="page-templates">
+      <div class="breadcrumb">
+        <span>账单管理</span> <span class="sep">></span>
+        <span>定制化账单制作</span> <span class="sep">></span>
+        <span>我的模板</span>
+      </div>
+      <div class="page-header">
+        <div>
+          <h2>定制化账单制作</h2>
+          <p class="subtitle">选择模板开始制作账单，或将配置保存为模板以便复用</p>
+        </div>
+        <button class="btn btn-primary" onclick="startDesigner('blank')">+ 空白新建</button>
+      </div>
+
+      <!-- Example Templates -->
+      <div class="section-title">示例模板 <span class="badge">了解每种报表类型</span></div>
+      <div class="example-grid" id="exampleGrid">
+        <div class="example-card" onclick="startDesigner('example-list')">
+          <span class="type-tag list">清单报表</span>
+          <h4>报关费用明细清单</h4>
+          <p>逐行展示每笔费用明细，无分类汇总，适合逐票核对和费用明细导出</p>
+          <div class="card-meta">字段：业务编号、日期、费用分类、费用项、金额…</div>
+        </div>
+        <div class="example-card" onclick="startDesigner('example-group')">
+          <span class="type-tag group">分组报表</span>
+          <h4>费用分类汇总账单</h4>
+          <p>按费用分类→费用项两级分组，汇总金额，含小计和总计。最常用类型</p>
+          <div class="card-meta">分组：费用分类→费用项 | 值：合计(SUM)</div>
+        </div>
+        <div class="example-card" onclick="startDesigner('example-cross')">
+          <span class="type-tag cross">交叉报表</span>
+          <h4>客户费用交叉分析表</h4>
+          <p>行=费用分类，列=客户，交叉格为金额合计，含行列汇总</p>
+          <div class="card-meta">行：费用分类 | 列：客户 | 值：合计(SUM)</div>
+        </div>
+        <div class="example-card" onclick="startDesigner('example-multi')">
+          <span class="type-tag multi">多Sheet报表</span>
+          <h4>综合账单包</h4>
+          <p>Sheet1分组汇总 + Sheet2清单明细 + Sheet3交叉分析，统一导出</p>
+          <div class="card-meta">3个Sheet独立配置，一键生成综合账单</div>
+        </div>
+      </div>
+
+      <!-- My Templates -->
+      <div class="section-title">我的模板 <span class="badge" id="myTemplateCount">0</span></div>
+      <div class="card">
+        <div id="myTemplatesTable">
+          <table class="data-table">
+            <thead><tr><th>模板名称</th><th>报表类型</th><th>创建时间</th><th>修改时间</th><th>操作</th></tr></thead>
+            <tbody id="myTemplatesBody"></tbody>
+          </table>
+        </div>
+        <div id="myTemplatesEmpty" class="empty-state">
+          <div class="icon">📄</div>
+          <h4>还没有保存过模板</h4>
+          <p>选择一个示例模板开始，或点击「空白新建」从零设计账单</p>
+          <button class="btn btn-outline btn-sm" onclick="startDesigner('example-group')">使用示例模板</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== PAGE: Bill Designer ====== -->
+    <div class="page" id="page-designer">
+      <div class="designer">
+        <!-- Left: Field Selector -->
+        <div class="designer-left">
+          <div class="field-selector">
+            <div class="field-search">
+              <input type="text" placeholder="🔍 搜索字段..." oninput="filterFields(this.value)" id="fieldSearch">
+            </div>
+            <div class="field-list" id="fieldList">
+              <div class="recent-section"><div class="label">★ 最近使用</div></div>
+              <div id="recentFields" style="padding:0 0 4px"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Canvas + Preview -->
+        <div class="designer-center">
+          <!-- Toolbar -->
+          <div class="designer-toolbar">
+            <button class="btn btn-ghost btn-sm" onclick="navTo('templates')">← 返回</button>
+            <span class="sep"></span>
+            <button class="btn btn-sm btn-outline" onclick="saveTemplate()">💾 保存模板</button>
+            <button class="btn btn-sm btn-primary" onclick="generateBill()">生成账单</button>
+            <div style="position:relative;display:inline-block;">
+              <button class="btn btn-sm btn-outline" onclick="toggleExportMenu()">导出 ▼</button>
+              <div id="exportMenu" style="display:none;position:absolute;top:100%;right:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);z-index:10;min-width:120px;">
+                <div style="padding:6px 12px;cursor:pointer;font-size:12px;" onmouseover="this.style.background='var(--primary-bg)'" onmouseout="this.style.background=''" onclick="exportBill('xlsx')">Excel (.xlsx)</div>
+                <div style="padding:6px 12px;cursor:pointer;font-size:12px;" onmouseover="this.style.background='var(--primary-bg)'" onmouseout="this.style.background=''" onclick="exportBill('pdf')">PDF</div>
+                <div style="padding:6px 12px;cursor:pointer;font-size:12px;" onmouseover="this.style.background='var(--primary-bg)'" onmouseout="this.style.background=''" onclick="exportBill('csv')">CSV</div>
+              </div>
+            </div>
+            <span style="flex:1"></span>
+            <span class="guidance-tip" data-tip="查看操作帮助">?</span>
+          </div>
+
+          <!-- Canvas -->
+          <div class="designer-canvas" id="designerCanvas">
+            <!-- Data Range -->
+            <div class="config-section">
+              <div class="config-section-header">数据范围 <span class="guidance-tip" data-tip="选择客户和时间周期来确定账单数据范围"></span></div>
+              <div class="config-section-body">
+                <div class="data-range">
+                  <div class="field-group"><label>客户</label><select id="dataCustomer"><option>应用材料(中国)有限公司</option><option>中微半导体设备</option><option>盛红半导体</option><option>EBARA Corporation</option></select></div>
+                  <div class="field-group"><label>周期</label><select id="dataPeriod"><option>2026-04</option><option>2026-03</option><option>2026-02</option><option>2026-Q1</option><option>自定义</option></select></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter -->
+            <div class="config-section">
+              <div class="config-section-header" onclick="toggleFilter()">
+                数据筛选
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span id="filterSummaryText" style="font-size:11px;color:var(--text-muted);">未设置数据筛选，将使用全部数据（约8,420条）</span>
+                  <span id="filterArrow" style="font-size:10px;">▶</span>
+                </div>
+              </div>
+              <div class="config-section-body" id="filterBody" style="display:none;">
+                <div id="filterRoot"></div>
+                <div class="filter-estimate" id="filterEstimate">预估筛选结果：<strong>约 8,420 条</strong>（全量）</div>
+              </div>
+            </div>
+
+            <!-- Report Type -->
+            <div class="config-section">
+              <div class="config-section-body" style="padding:8px 14px;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <span style="font-size:12px;color:var(--text-secondary);">报表类型</span>
+                  <div class="report-type-tabs">
+                    <button class="report-type-tab" onclick="switchReportType('list')" data-rtype="list">清单报表</button>
+                    <button class="report-type-tab active" onclick="switchReportType('group')" data-rtype="group">分组报表</button>
+                    <button class="report-type-tab" onclick="switchReportType('cross')" data-rtype="cross">交叉报表</button>
+                    <button class="report-type-tab" onclick="switchReportType('multi')" data-rtype="multi">多Sheet报表</button>
+                  </div>
+                  <span class="guidance-tip" data-tip="分组报表最常用：按维度分组汇总，含小计和合计"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row Dimension -->
+            <div class="config-section">
+              <div class="config-section-header">
+                行维度 <span style="font-size:11px;color:var(--text-muted);">拖拽字段到此处设置分组/明细列</span>
+              </div>
+              <div class="config-section-body">
+                <div class="drop-zone" id="dropRow" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'row')">
+                  <span class="placeholder">拖拽字段到此处配置行维度...</span>
+                </div>
+                <div class="tip" style="margin-top:4px;">💡 分组报表时：第一个字段为一级分组，依次嵌套；清单报表时不设分组</div>
+              </div>
+            </div>
+
+            <!-- Column Dimension -->
+            <div class="config-section" id="colDimSection" style="display:none;">
+              <div class="config-section-header">
+                列维度 <span style="font-size:11px;color:var(--text-muted);">交叉报表：拖拽字段到此处设置列维度</span>
+              </div>
+              <div class="config-section-body">
+                <div class="drop-zone" id="dropCol" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'col')">
+                  <span class="placeholder">拖拽字段到此处配置列维度...</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Value Fields -->
+            <div class="config-section">
+              <div class="config-section-header">
+                值字段 <span style="font-size:11px;color:var(--text-muted);">拖拽数值字段到此处，选择汇总方式</span>
+              </div>
+              <div class="config-section-body">
+                <div class="drop-zone" id="dropValue" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'value')">
+                  <span class="placeholder">拖拽数值字段到此处...</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sort -->
+            <div class="config-section">
+              <div class="config-section-header">排序</div>
+              <div class="config-section-body" id="sortConfig">
+                <button class="btn btn-xs btn-outline" onclick="addSort()">+ 添加排序</button>
+              </div>
+            </div>
+
+            <!-- Preview -->
+            <div class="config-section preview-area">
+              <div class="preview-header">
+                <div class="tabs">
+                  <span class="tab active" onclick="switchPreviewTab('sample', this)">样例数据</span>
+                  <span class="tab" onclick="switchPreviewTab('full', this)">全量数据</span>
+                </div>
+                <span style="font-size:11px;color:var(--text-muted);" id="previewCount">显示前 20 行</span>
+              </div>
+              <div class="preview-table-wrap" id="previewTableWrap">
+                <table class="preview-table zebra" id="previewTable"></table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Style Panel -->
+        <div class="designer-right style-panel" id="stylePanel">
+          <div style="padding:10px 8px;font-size:14px;font-weight:600;border-bottom:1px solid var(--border-light);">样式配置</div>
+
+          <div class="style-section">
+            <div class="style-section-header" onclick="toggleStyleSection(this)">
+              表头样式 <span class="arrow">▼</span>
+            </div>
+            <div class="style-section-body">
+              <div class="style-row"><label>表头风格</label><select onchange="applyStyle()" id="styleHeaderStyle"><option>企业标准</option><option>简约线条</option><option>经典三线表</option></select></div>
+              <div class="style-row"><label>背景色</label><input type="color" value="#1a2fff" onchange="applyStyle()" id="styleHeaderBg"></div>
+              <div class="style-row"><label>字体</label><select onchange="applyStyle()" id="styleHeaderFont"><option>微软雅黑</option><option>宋体</option><option>黑体</option></select></div>
+              <div class="style-row"><label>字号</label><select onchange="applyStyle()" id="styleHeaderSize"><option>10pt</option><option>11pt</option><option selected>12pt</option><option>14pt</option></select></div>
+              <div class="style-row"><label>加粗</label><input type="checkbox" checked onchange="applyStyle()" id="styleHeaderBold"></div>
+            </div>
+          </div>
+
+          <div class="style-section">
+            <div class="style-section-header" onclick="toggleStyleSection(this)">
+              正文样式 <span class="arrow">▼</span>
+            </div>
+            <div class="style-section-body">
+              <div class="style-row"><label>字体</label><select onchange="applyStyle()" id="styleBodyFont"><option>微软雅黑</option><option>宋体</option><option>等线</option></select></div>
+              <div class="style-row"><label>字号</label><select onchange="applyStyle()" id="styleBodySize"><option>9pt</option><option selected>10pt</option><option>11pt</option><option>12pt</option></select></div>
+              <div class="style-row"><label>间隔行底色</label><select onchange="applyStyle()" id="styleZebra"><option selected>浅灰条纹</option><option>浅蓝条纹</option><option>无</option></select></div>
+              <div class="style-row"><label>网格线</label><select onchange="applyStyle()" id="styleGrid"><option selected>全部</option><option>仅水平</option><option>仅垂直</option><option>无</option></select></div>
+            </div>
+          </div>
+
+          <div class="style-section">
+            <div class="style-section-header" onclick="toggleStyleSection(this)">
+              汇总设置 <span class="arrow">▼</span>
+            </div>
+            <div class="style-section-body">
+              <div class="style-row"><label>汇总行位置</label><select onchange="applyStyle()" id="styleTotalPos"><option selected>分组底部</option><option>分组顶部</option></select></div>
+              <div class="style-row"><label>显示总计行</label><input type="checkbox" checked onchange="applyStyle()" id="styleGrandTotal"></div>
+              <div class="style-row"><label>汇总行加粗</label><input type="checkbox" checked onchange="applyStyle()" id="styleTotalBold"></div>
+            </div>
+          </div>
+
+          <div class="style-section">
+            <div class="style-section-header" onclick="toggleStyleSection(this)">
+              分页与打印 <span class="arrow">▼</span>
+            </div>
+            <div class="style-section-body">
+              <div class="style-row"><label>每页行数</label><select onchange="applyStyle()" id="stylePageSize"><option>30</option><option selected>50</option><option>100</option></select></div>
+              <div class="style-row"><label>页眉</label><input type="text" placeholder="自定义页眉" onchange="applyStyle()" id="stylePageHeader" style="width:120px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;font-size:12px;"></div>
+              <div class="style-row"><label>冻结表头</label><input type="checkbox" checked onchange="applyStyle()" id="styleFreeze"></div>
+            </div>
+          </div>
+
+          <div class="style-section">
+            <div class="style-section-header" onclick="toggleStyleSection(this)">
+              数据格式 <span class="arrow">▼</span>
+            </div>
+            <div class="style-section-body">
+              <div class="style-row"><label>金额格式</label><select onchange="applyStyle()" id="styleNumFormat"><option selected>千分位+2位小数</option><option>千分位+0位小数</option></select></div>
+              <div class="style-row"><label>日期格式</label><select onchange="applyStyle()" id="styleDateFormat"><option selected>YYYY-MM-DD</option><option>YYYY/MM/DD</option><option>YYYY年MM月DD日</option></select></div>
+              <div class="style-row"><label>空值显示</label><select onchange="applyStyle()" id="styleNullVal"><option selected>-</option><option>留空</option><option>0</option><option>N/A</option></select></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== PAGE: Bill List ====== -->
+    <div class="page" id="page-bill-list">
+      <div class="breadcrumb">
+        <span>账单管理</span> <span class="sep">></span>
+        <span>定制化账单制作</span> <span class="sep">></span>
+        <span>账单列表</span>
+      </div>
+      <div class="page-header">
+        <div>
+          <h2>账单列表</h2>
+          <p class="subtitle">管理和查看已生成的所有定制化账单</p>
+        </div>
+        <button class="btn btn-primary" onclick="startDesigner('blank')">+ 新建账单</button>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-body" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <input type="text" placeholder="搜索账单名称/客户..." style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;width:200px;">
+          <select style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;"><option>全部客户</option></select>
+          <select style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;"><option>全部周期</option><option>2026-04</option><option>2026-03</option></select>
+          <select style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;"><option>全部状态</option><option>草稿</option><option>已生成</option><option>已导出</option></select>
+        </div>
+      </div>
+      <div class="card">
+        <table class="data-table">
+          <thead><tr><th>账单名称</th><th>客户</th><th>周期</th><th>类型</th><th>金额合计</th><th>生成时间</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="billListBody">
+            <tr><td colspan="8"><div class="empty-state"><div class="icon">📋</div><h4>还没有生成过账单</h4><p>去「我的模板」选择模板开始制作第一份账单</p></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save Template Modal -->
+<div class="modal-overlay" id="saveTemplateModal">
+  <div class="modal">
+    <div class="modal-header"><h3>保存为我的模板</h3><button class="btn btn-ghost btn-sm" onclick="closeModal('saveTemplateModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>模板名称</label><input type="text" id="templateNameInput" placeholder="如：应用材料月度费用账单"></div>
+      <p style="font-size:12px;color:var(--text-muted);">保存后将出现在「我的模板」中，下次只需修改客户和周期即可复用。</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('saveTemplateModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="confirmSaveTemplate()">确认保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== DATA ==========
+const fieldCategories = [
+  { name: '基础业务字段', fields: ['业务编号 (JOB NO.)','总运单 (MAWB)','分运单 (HAWB)','分单号 (HAWB No.)','日期 (Date)','发票日期','交货日期','进口日期','出库日期','原进口日期','申报时间','实际离港时间','预计归还日期','订单创建时间','关联出库订单创建时间'] },
+  { name: '费用分类与金额', fields: ['费用分类（有偿/无偿）','有偿/无偿','代理服务费 (Agency Fee)','抽单服务费','报关费','核注清单操作费','查验费','查验服务费','入库操作费','三检费','三检服务费','海关预归类费','运输费 (Transfer Charge)','仓储费（代收代付）','报关费总计','合计 (Total)','小计 (Sub-Total)','单证服务费','免3C认证服务费','机电证代办费','免能效标识判定书服务费','出口代理费','一程换单费','二程换单费','关税','增值税','滞报金','税金合计','HMG业务操作费','出库操作费','超时作业附加费','其他','费用','核注清单费'] },
+  { name: '金额与币种', fields: ['发票币种/原币','发票金额','日币金额 (Amount JPY)','JPY金额','出口金额','币制','单价','总价','CNY单价','USD单价','USD汇率','原进口单价','原进口总价','美金总金额'] },
+  { name: '报关与单证', fields: ['报关单张数','报关单号 (CDF No.)','进口报关单号','出口报关单号','原报关单号','原进境报关单号','报关单联数','进口报关单序号','出口报关单序号','清单','清单附件','清单编号','原进清单编号','备案序号','监管条件','监管方式','抵运地','起运国','贸易国','经停港','入境口岸','起运港','原进境成交方式','包装种类'] },
+  { name: '商品与归类', fields: ['商品编号','中文品名','英文品名','规格型号','申报单位','海关编码 (HSCode)','税号','项号','净重','毛重 (Chargeable Weight)','第一法定单位','第二法定单位','第一法定数量','第二法定数量','数量','原产国','机台型号','机台号','是否3C','是否能效','优惠税率','普通税率','出口税率','增值税率','暂定税率','出口退税率','寸法'] },
+  { name: '业务编号与关联', fields: ['HMG业务编号','P类HMG业务编号','Z类HMG业务编号','工作编号','合同号','厂商编号','业务参考号','采购订单号','销售订单号','流水号','出库业务单据号','出库交货单号','入库DN','LPN号','原进PO','PO行号','NCDR编号','PTR号','SN号','组件SN','组件号','关联进品名','关联进规格型号'] },
+  { name: '客户与主体', fields: ['客户','目的客户','指令人','供应商名称','最终用户料号','客户料号','客户指令号 (Customer)','部门','样品负责人'] },
+  { name: '仓储与运输', fields: ['仓储要求','存储期限','快递单号'] },
+  { name: '免表与账册', fields: ['免表号','免表技术指标','电子账册','L账册编号','核增表编号','核增商品序号','核扣表编号','核扣商品序号'] },
+  { name: '标记与备注', fields: ['备注 (Remark)','原进备注','标签','性质','条款','料号 (Part No.)','料号数量','料件个数','货物类型','是否进库','原进单位均摊运保费','样品订单'] },
+  { name: '其他', fields: ['发票','发票号','原进库发票号','原进库流水号','版本号','HTKC','美国第一次加征税率','美国第二次加征税率','美国第三次加征税率','美国第四次加征税率','美国第五次加征税率'] }
+];
+
+// Mock data
+const mockData = [
+  { jobNo:'JOB202604001', mawb:'MAWB-0421', hawb:'HAWB-1123', date:'2026-04-01', feeType:'有偿', declQty:3, weight:1250.5, invoiceNo:'INV24001', agencyFee:500, customsFee:200, bondedFee:150, inspectionFee:300, inboundFee:400, transferFee:1200, total:8750, remark:'', customer:'应用材料(中国)', custOrderNo:'PO-24015', cdfNo:'CDF2401001', productName:'晶圆传输模组', hsCode:'84864000', dept:'设备部', currency:'CNY' },
+  { jobNo:'JOB202604002', mawb:'MAWB-0421', hawb:'HAWB-1124', date:'2026-04-02', feeType:'有偿', declQty:2, weight:680.2, invoiceNo:'INV24002', agencyFee:500, customsFee:200, bondedFee:0, inspectionFee:0, inboundFee:350, transferFee:800, total:4850, remark:'加急', customer:'应用材料(中国)', custOrderNo:'PO-24018', cdfNo:'CDF2401002', productName:'真空机械手', hsCode:'84864000', dept:'工程师部', currency:'CNY' },
+  { jobNo:'JOB202604003', mawb:'MAWB-0422', hawb:'HAWB-1130', date:'2026-04-03', feeType:'有偿', declQty:5, weight:2100.0, invoiceNo:'INV24003', agencyFee:800, customsFee:350, bondedFee:200, inspectionFee:500, inboundFee:600, transferFee:2000, total:12450, remark:'', customer:'中微半导体', custOrderNo:'PO-88021', cdfNo:'CDF2401005', productName:'刻蚀机配件', hsCode:'84869000', dept:'CMP部', currency:'CNY' },
+  { jobNo:'JOB202604004', mawb:'MAWB-0422', hawb:'HAWB-1131', date:'2026-04-03', feeType:'无偿', declQty:1, weight:320.0, invoiceNo:'INV24004', agencyFee:0, customsFee:200, bondedFee:0, inspectionFee:0, inboundFee:200, transferFee:500, total:1900, remark:'样品', customer:'中微半导体', custOrderNo:'PO-88022', cdfNo:'CDF2401006', productName:'密封圈套件', hsCode:'84869000', dept:'COMP部', currency:'CNY' },
+  { jobNo:'JOB202604005', mawb:'MAWB-0423', hawb:'HAWB-1140', date:'2026-04-05', feeType:'有偿', declQty:4, weight:1860.8, invoiceNo:'INV24005', agencyFee:600, customsFee:300, bondedFee:150, inspectionFee:400, inboundFee:500, transferFee:1500, total:10450, remark:'', customer:'盛红半导体', custOrderNo:'SH-5521', cdfNo:'CDF2401010', productName:'离子注入源', hsCode:'84862000', dept:'物流部', currency:'CNY' },
+  { jobNo:'JOB202604006', mawb:'MAWB-0423', hawb:'HAWB-1141', date:'2026-04-06', feeType:'有偿', declQty:2, weight:540.3, invoiceNo:'INV24006', agencyFee:400, customsFee:200, bondedFee:0, inspectionFee:200, inboundFee:300, transferFee:700, total:3800, remark:'', customer:'盛红半导体', custOrderNo:'SH-5525', cdfNo:'CDF2401011', productName:'晶圆载具', hsCode:'84862000', dept:'物流部', currency:'CNY' },
+  { jobNo:'JOB202604007', mawb:'MAWB-0424', hawb:'HAWB-1150', date:'2026-04-08', feeType:'有偿', declQty:1, weight:420.0, invoiceNo:'INV24007', agencyFee:500, customsFee:200, bondedFee:100, inspectionFee:0, inboundFee:250, transferFee:600, total:3650, remark:'', customer:'EBARA Corporation', custOrderNo:'EB-3310', cdfNo:'CDF2401015', productName:'真空泵维修件', hsCode:'84141000', dept:'工程师部', currency:'JPY' },
+  { jobNo:'JOB202604008', mawb:'MAWB-0424', hawb:'HAWB-1151', date:'2026-04-09', feeType:'有偿', declQty:3, weight:980.5, invoiceNo:'INV24008', agencyFee:600, customsFee:250, bondedFee:150, inspectionFee:350, inboundFee:450, transferFee:1100, total:7900, remark:'', customer:'EBARA Corporation', custOrderNo:'EB-3312', cdfNo:'CDF2401016', productName:'干泵组件', hsCode:'84141000', dept:'CMP部', currency:'JPY' },
+  { jobNo:'JOB202604009', mawb:'MAWB-0425', hawb:'HAWB-1160', date:'2026-04-10', feeType:'有偿', declQty:2, weight:760.0, invoiceNo:'INV24009', agencyFee:500, customsFee:200, bondedFee:0, inspectionFee:250, inboundFee:350, transferFee:900, total:5200, remark:'', customer:'应用材料(中国)', custOrderNo:'PO-24022', cdfNo:'CDF2401020', productName:'气体分配盘', hsCode:'84864000', dept:'设备部', currency:'CNY' },
+  { jobNo:'JOB202604010', mawb:'MAWB-0425', hawb:'HAWB-1161', date:'2026-04-11', feeType:'有偿', declQty:6, weight:2450.0, invoiceNo:'INV24010', agencyFee:900, customsFee:400, bondedFee:250, inspectionFee:600, inboundFee:700, transferFee:2500, total:15350, remark:'超大件', customer:'中微半导体', custOrderNo:'PO-88030', cdfNo:'CDF2401022', productName:'反应腔体', hsCode:'84869000', dept:'COMP部', currency:'CNY' },
+  { jobNo:'JOB202604011', mawb:'MAWB-0426', hawb:'HAWB-1170', date:'2026-04-12', feeType:'有偿', declQty:1, weight:310.2, invoiceNo:'INV24011', agencyFee:400, customsFee:200, bondedFee:0, inspectionFee:0, inboundFee:200, transferFee:500, total:2300, remark:'', customer:'盛红半导体', custOrderNo:'SH-5530', cdfNo:'CDF2401025', productName:'过滤器', hsCode:'84862000', dept:'物流部', currency:'CNY' },
+  { jobNo:'JOB202604012', mawb:'MAWB-0426', hawb:'HAWB-1171', date:'2026-04-13', feeType:'有偿', declQty:4, weight:1520.8, invoiceNo:'INV24012', agencyFee:700, customsFee:300, bondedFee:200, inspectionFee:450, inboundFee:550, transferFee:1800, total:11000, remark:'', customer:'应用材料(中国)', custOrderNo:'PO-24028', cdfNo:'CDF2401028', productName:'射频电源', hsCode:'84864000', dept:'设备部', currency:'CNY' },
+  { jobNo:'JOB202604013', mawb:'MAWB-0427', hawb:'HAWB-1180', date:'2026-04-14', feeType:'有偿', declQty:3, weight:890.0, invoiceNo:'INV24013', agencyFee:550, customsFee:250, bondedFee:100, inspectionFee:300, inboundFee:400, transferFee:1000, total:6600, remark:'', customer:'EBARA Corporation', custOrderNo:'EB-3320', cdfNo:'CDF2401030', productName:'分子泵', hsCode:'84141000', dept:'工程师部', currency:'JPY' },
+  { jobNo:'JOB202604014', mawb:'MAWB-0427', hawb:'HAWB-1181', date:'2026-04-15', feeType:'无偿', declQty:1, weight:180.5, invoiceNo:'INV24014', agencyFee:0, customsFee:150, bondedFee:0, inspectionFee:0, inboundFee:150, transferFee:300, total:1200, remark:'维修返回', customer:'应用材料(中国)', custOrderNo:'PO-24030', cdfNo:'CDF2401032', productName:'控制器主板', hsCode:'84864000', dept:'设备部', currency:'CNY' },
+  { jobNo:'JOB202604015', mawb:'MAWB-0428', hawb:'HAWB-1190', date:'2026-04-16', feeType:'有偿', declQty:5, weight:1980.0, invoiceNo:'INV24015', agencyFee:850, customsFee:350, bondedFee:200, inspectionFee:500, inboundFee:650, transferFee:2200, total:13750, remark:'', customer:'中微半导体', custOrderNo:'PO-88035', cdfNo:'CDF2401035', productName:'静电卡盘', hsCode:'84869000', dept:'物流部', currency:'CNY' },
+  { jobNo:'JOB202604016', mawb:'MAWB-0428', hawb:'HAWB-1191', date:'2026-04-17', feeType:'有偿', declQty:2, weight:620.0, invoiceNo:'INV24016', agencyFee:450, customsFee:200, bondedFee:0, inspectionFee:200, inboundFee:300, transferFee:750, total:3900, remark:'', customer:'盛红半导体', custOrderNo:'SH-5540', cdfNo:'CDF2401038', productName:'质量流量计', hsCode:'84862000', dept:'COMP部', currency:'CNY' },
+  { jobNo:'JOB202604017', mawb:'MAWB-0429', hawb:'HAWB-1200', date:'2026-04-18', feeType:'有偿', declQty:1, weight:450.0, invoiceNo:'INV24017', agencyFee:500, customsFee:200, bondedFee:100, inspectionFee:250, inboundFee:300, transferFee:650, total:4000, remark:'', customer:'EBARA Corporation', custOrderNo:'EB-3325', cdfNo:'CDF2401040', productName:'罗茨泵', hsCode:'84141000', dept:'设备部', currency:'JPY' },
+  { jobNo:'JOB202604018', mawb:'MAWB-0429', hawb:'HAWB-1201', date:'2026-04-19', feeType:'有偿', declQty:3, weight:1120.5, invoiceNo:'INV24018', agencyFee:600, customsFee:250, bondedFee:150, inspectionFee:350, inboundFee:450, transferFee:1200, total:8000, remark:'', customer:'应用材料(中国)', custOrderNo:'PO-24035', cdfNo:'CDF2401042', productName:'气动阀组', hsCode:'84864000', dept:'工程师部', currency:'CNY' },
+  { jobNo:'JOB202604019', mawb:'MAWB-0430', hawb:'HAWB-1210', date:'2026-04-20', feeType:'有偿', declQty:4, weight:1650.0, invoiceNo:'INV24019', agencyFee:750, customsFee:300, bondedFee:200, inspectionFee:450, inboundFee:550, transferFee:1700, total:10950, remark:'', customer:'中微半导体', custOrderNo:'PO-88040', cdfNo:'CDF2401045', productName:'陶瓷环', hsCode:'84869000', dept:'CMP部', currency:'CNY' },
+  { jobNo:'JOB202604020', mawb:'MAWB-0430', hawb:'HAWB-1211', date:'2026-04-21', feeType:'有偿', declQty:2, weight:530.0, invoiceNo:'INV24020', agencyFee:450, customsFee:200, bondedFee:0, inspectionFee:200, inboundFee:280, transferFee:680, total:3810, remark:'', customer:'盛红半导体', custOrderNo:'SH-5545', cdfNo:'CDF2401048', productName:'压力传感器', hsCode:'84862000', dept:'物流部', currency:'CNY' }
+];
+
+// ========== STATE ==========
+let currentPage = 'templates';
+let currentReportType = 'group';
+let rowFields = [];
+let colFields = [];
+let valueFields = [];
+let filterTree = null;
+let myTemplates = [];
+let savedBills = [];
+
+// ========== INIT ==========
+function init() {
+  renderFieldList();
+  initFilterTree();
+  updateTemplateList();
+}
+init();
+
+// ========== NAVIGATION ==========
+function navTo(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  if (page === 'templates') {
+    document.getElementById('page-templates').classList.add('active');
+    document.querySelector('[data-nav="templates"]').classList.add('active');
+    updateTemplateList();
+  } else if (page === 'bill-list') {
+    document.getElementById('page-bill-list').classList.add('active');
+    document.querySelector('[data-nav="bill-list"]').classList.add('active');
+  }
+}
+
+// ========== FIELD LIST ==========
+function renderFieldList() {
+  const container = document.getElementById('fieldList');
+  let html = '<div class="recent-section"><div class="label">★ 最近使用</div></div><div id="recentFields" style="padding:0 0 4px"></div>';
+  fieldCategories.forEach((cat, i) => {
+    const collapsed = i > 1 ? ' collapsed' : '';
+    html += `<div class="field-category">
+      <div class="field-cat-header${collapsed}" onclick="toggleCategory(this)"><span>${cat.name}</span><span class="arrow">▼</span></div>
+      <div class="field-cat-body">`;
+    cat.fields.forEach(f => {
+      html += `<div class="field-item" draggable="true" ondragstart="handleDragStart(event, '${f.replace(/'/g, "\\'")}')" data-field="${f.replace(/"/g, '&quot;')}"><span class="field-icon">⊡</span>${f}</div>`;
+    });
+    html += '</div></div>';
+  });
+  container.innerHTML = html;
+}
+
+function toggleCategory(el) {
+  el.classList.toggle('collapsed');
+}
+
+function filterFields(query) {
+  const items = document.querySelectorAll('.field-item');
+  const cats = document.querySelectorAll('.field-category');
+  if (!query) {
+    items.forEach(i => i.style.display = '');
+    cats.forEach(c => { c.style.display = ''; c.querySelector('.field-cat-header').classList.remove('collapsed'); });
+    return;
+  }
+  const q = query.toLowerCase();
+  cats.forEach(c => {
+    let hasVisible = false;
+    c.querySelectorAll('.field-item').forEach(item => {
+      if (item.textContent.toLowerCase().includes(q)) { item.style.display = ''; hasVisible = true; }
+      else { item.style.display = 'none'; }
+    });
+    c.style.display = hasVisible ? '' : 'none';
+    if (hasVisible) c.querySelector('.field-cat-header').classList.remove('collapsed');
+  });
+}
+
+// ========== DRAG & DROP ==========
+let draggedField = null;
+function handleDragStart(e, field) {
+  draggedField = field;
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('text/plain', field);
+  e.target.style.opacity = '0.5';
+  e.target.addEventListener('dragend', function reset() {
+    e.target.style.opacity = '';
+    e.target.removeEventListener('dragend', reset);
+  });
+}
+function handleDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  e.currentTarget.classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+function handleDrop(e, zone) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const field = e.dataTransfer.getData('text/plain') || draggedField;
+  if (!field) return;
+  document.querySelectorAll('.field-item').forEach(el => el.style.opacity = '');
+  if (zone === 'row') { if (!rowFields.includes(field)) { rowFields.push(field); } }
+  else if (zone === 'col') { if (!colFields.includes(field)) { colFields.push(field); } }
+  else if (zone === 'value') {
+    if (!valueFields.find(v => v.field === field)) {
+      const agg = showAggModal(field);
+      if (agg) valueFields.push({ field, agg });
+    }
+  }
+  renderDropZones();
+  renderPreview();
+  addRecentField(field);
+}
+function showAggModal(field) {
+  const options = ['SUM', 'COUNT', 'AVG', 'MIN', 'MAX'];
+  const choice = prompt(`为「${field}」选择汇总方式：\n1. SUM（求和）\n2. COUNT（计数）\n3. AVG（平均）\n4. MIN（最小值）\n5. MAX（最大值）\n\n输入数字 1-5，默认为 SUM`, '1');
+  const idx = parseInt(choice) - 1;
+  if (isNaN(idx) || idx < 0 || idx >= options.length) return 'SUM';
+  return options[idx];
+}
+function addRecentField(field) {
+  const container = document.getElementById('recentFields');
+  const existing = container.querySelectorAll('.field-item');
+  for (const el of existing) { if (el.textContent === field) { el.remove(); break; } }
+  const div = document.createElement('div');
+  div.className = 'field-item recent';
+  div.draggable = true;
+  div.setAttribute('data-field', field);
+  div.innerHTML = `<span class="field-icon">⊡</span>${field}`;
+  div.addEventListener('dragstart', (e) => handleDragStart(e, field));
+  container.prepend(div);
+  if (container.children.length > 10) container.lastChild.remove();
+}
+
+// ========== DROP ZONES ==========
+function renderDropZones() {
+  renderRowZone();
+  renderColZone();
+  renderValueZone();
+  updateSortConfig();
+}
+function renderRowZone() {
+  const zone = document.getElementById('dropRow');
+  if (rowFields.length === 0) { zone.innerHTML = '<span class="placeholder">拖拽字段到此处配置行维度...</span>'; return; }
+  const isGroupMode = currentReportType === 'group';
+  zone.innerHTML = rowFields.map((f, i) => {
+    const indent = isGroupMode ? i * 16 : 0;
+    const showSubtotal = isGroupMode && i < rowFields.length - 1;
+    const prefix = isGroupMode && i > 0 ? '↳ ' : '';
+    return `<span class="field-chip" style="margin-left:${indent}px" draggable="true">
+      ${prefix}${f}
+      ${showSubtotal ? `<span class="subtotal-toggle active" onclick="event.stopPropagation();this.classList.toggle('active');renderPreview();" title="小计">Σ</span>` : ''}
+      <span class="remove" onclick="removeField('row',${i})">×</span>
+    </span>`;
+  }).join('');
+}
+function renderColZone() {
+  const zone = document.getElementById('dropCol');
+  if (colFields.length === 0) { zone.innerHTML = '<span class="placeholder">拖拽字段到此处配置列维度...</span>'; return; }
+  zone.innerHTML = colFields.map((f, i) =>
+    `<span class="field-chip">${f}<span class="remove" onclick="removeField('col',${i})">×</span></span>`
+  ).join('');
+}
+function renderValueZone() {
+  const zone = document.getElementById('dropValue');
+  if (valueFields.length === 0) { zone.innerHTML = '<span class="placeholder">拖拽数值字段到此处...</span>'; return; }
+  zone.innerHTML = valueFields.map((vf, i) =>
+    `<span class="field-chip value-chip">${vf.field}<span class="agg-type">${vf.agg}</span><span class="remove" onclick="removeField('value',${i})">×</span></span>`
+  ).join('');
+}
+function removeField(zone, idx) {
+  if (zone === 'row') rowFields.splice(idx, 1);
+  else if (zone === 'col') colFields.splice(idx, 1);
+  else if (zone === 'value') valueFields.splice(idx, 1);
+  renderDropZones();
+  renderPreview();
+}
+
+// ========== SORT ==========
+let sortConfigs = [];
+
+function updateSortConfig() {
+  const container = document.getElementById('sortConfig');
+  if (sortConfigs.length === 0) {
+    container.innerHTML = '<button class="btn btn-xs btn-outline" onclick="addSort()">+ 添加排序</button>';
+    return;
+  }
+  const available = [...rowFields, ...valueFields.map(v => v.field)];
+  let html = sortConfigs.map((sc, i) => {
+    const opts = available.map(f => `<option ${sc.field === f ? 'selected' : ''}>${f}</option>`).join('');
+    const dirOpts = ['升序 ▲', '降序 ▼'].map(d => `<option ${sc.dir === d ? 'selected' : ''}>${d}</option>`).join('');
+    return `<div class="sort-row">
+      <select onchange="sortConfigs[${i}].field=this.value;renderPreview();">${opts}</select>
+      <select onchange="sortConfigs[${i}].dir=this.value;renderPreview();">${dirOpts}</select>
+      <button class="btn btn-xs btn-ghost btn-danger" onclick="sortConfigs.splice(${i},1);updateSortConfig();">×</button>
+    </div>`;
+  }).join('');
+  html += '<button class="btn btn-xs btn-outline" onclick="addSort()">+ 添加排序</button>';
+  container.innerHTML = html;
+}
+function addSort() {
+  const available = [...rowFields, ...valueFields.map(v => v.field)];
+  if (available.length === 0) { showToast('请先配置行维度或值字段', 'warning'); return; }
+  sortConfigs.push({ field: available[0], dir: '升序 ▲' });
+  updateSortConfig();
+}
+
+// ========== FILTER TREE ==========
+let filterNodeCounter = 0;
+function initFilterTree() {
+  filterNodeCounter = 0;
+  filterTree = { id: 'root', logic: 'AND', conditions: [], groups: [] };
+  renderFilter();
+}
+function toggleFilter() {
+  const body = document.getElementById('filterBody');
+  const arrow = document.getElementById('filterArrow');
+  const isOpen = body.style.display !== 'none';
+  body.style.display = isOpen ? 'none' : 'block';
+  arrow.textContent = isOpen ? '▶' : '▼';
+}
+function renderFilter() {
+  const root = document.getElementById('filterRoot');
+  root.innerHTML = renderFilterGroup(filterTree, true);
+  // Bind DOM elements to tree nodes via data attributes
+  bindFilterElements(filterTree);
+  updateFilterSummary();
+}
+function bindFilterElements(tree) {
+  const el = document.querySelector(`[data-fid="${tree.id}"]`);
+  if (el) tree._el = el;
+  for (const g of tree.groups) bindFilterElements(g);
+}
+function renderFilterGroup(group, isRoot) {
+  const gid = group.id || ('g' + (++filterNodeCounter));
+  group.id = gid;
+  let html = `<div class="filter-group" data-fid="${gid}" style="${isRoot ? '' : 'margin-left:20px;border-left:2px solid var(--primary-light);padding-left:12px;'}">
+    <div class="group-header">
+      <span class="logic-toggle${group.logic === 'OR' ? ' or' : ''}" onclick="toggleGroupLogic('${gid}')">${group.logic}</span>
+      <span class="group-label">条件组</span>
+      ${!isRoot ? `<button class="btn btn-xs btn-ghost btn-danger" onclick="removeFilterGroup('${gid}')" style="margin-left:auto;">删除组</button>` : ''}
+    </div>`;
+  const allItems = [];
+  group.conditions.forEach((c, i) => allItems.push({ type: 'cond', idx: i }));
+  group.groups.forEach((g, i) => allItems.push({ type: 'group', idx: i, gid: g.id }));
+  allItems.forEach((item, ci) => {
+    if (ci > 0) {
+      html += `<div class="filter-row logic-sep"><span class="logic-connector">${group.logic}</span></div>`;
+    }
+    if (item.type === 'cond') {
+      html += renderFilterRow(group.conditions[item.idx], item.idx, gid);
+    } else {
+      html += renderFilterGroup(group.groups[item.idx], false);
+    }
+  });
+  html += `<div class="filter-actions">
+    <button class="btn btn-xs btn-outline" onclick="addFilterCondition('${gid}')">+ 添加条件</button>
+    <button class="btn btn-xs btn-outline" onclick="addFilterGroup('${gid}')">+ 添加条件组</button>
+  </div></div>`;
+  return html;
+}
+function renderFilterRow(cond, idx, gid) {
+  const allFields = fieldCategories.flatMap(c => c.fields);
+  const fieldOpts = allFields.map(f => `<option ${cond.field === f ? 'selected' : ''}>${f}</option>`).join('');
+  const ops = ['等于','不等于','包含','不包含','为空','不为空','大于','大于等于','小于','小于等于','介于','开头是','结尾是'];
+  const opOpts = ops.map(o => `<option ${cond.op === o ? 'selected' : ''}>${o}</option>`).join('');
+  const cid = `c_${gid}_${idx}`;
+  return `<div class="filter-row" data-cid="${cid}">
+    <select onchange="updateCondField('${gid}',${idx},this.value)">${fieldOpts}</select>
+    <select onchange="updateCondOp('${gid}',${idx},this.value)">${opOpts}</select>
+    <input type="text" placeholder="输入值..." value="${cond.val || ''}" onchange="updateCondVal('${gid}',${idx},this.value)" style="min-width:120px;">
+    <button class="btn btn-xs btn-ghost btn-danger" onclick="removeFilterCondition('${gid}',${idx})">×</button>
+  </div>`;
+}
+
+// -- Tree lookup helpers --
+function findGroupById(tree, id) {
+  if (tree.id === id) return tree;
+  for (const g of tree.groups) {
+    const found = findGroupById(g, id);
+    if (found) return found;
+  }
+  return null;
+}
+function findParentGroupById(tree, childId) {
+  for (const g of tree.groups) {
+    if (g.id === childId) return tree;
+    const found = findParentGroupById(g, childId);
+    if (found) return found;
+  }
+  return null;
+}
+
+// -- Filter mutations --
+function addFilterCondition(gid) {
+  const group = findGroupById(filterTree, gid) || filterTree;
+  group.conditions.push({ field: fieldCategories[0].fields[0], op: '等于', val: '' });
+  renderFilter();
+}
+function addFilterGroup(gid) {
+  const group = findGroupById(filterTree, gid) || filterTree;
+  group.groups.push({ id: 'g' + (++filterNodeCounter), logic: 'AND', conditions: [{ field: fieldCategories[0].fields[0], op: '等于', val: '' }], groups: [] });
+  renderFilter();
+}
+function removeFilterCondition(gid, idx) {
+  const group = findGroupById(filterTree, gid);
+  if (group) { group.conditions.splice(idx, 1); }
+  renderFilter();
+}
+function removeFilterGroup(gid) {
+  const parent = findParentGroupById(filterTree, gid);
+  if (parent) {
+    parent.groups = parent.groups.filter(g => g.id !== gid);
+  }
+  renderFilter();
+}
+function toggleGroupLogic(gid) {
+  const group = findGroupById(filterTree, gid);
+  if (group) { group.logic = group.logic === 'AND' ? 'OR' : 'AND'; }
+  renderFilter();
+}
+function updateCondField(gid, idx, val) {
+  const group = findGroupById(filterTree, gid);
+  if (group && group.conditions[idx]) group.conditions[idx].field = val;
+}
+function updateCondOp(gid, idx, val) {
+  const group = findGroupById(filterTree, gid);
+  if (group && group.conditions[idx]) group.conditions[idx].op = val;
+}
+function updateCondVal(gid, idx, val) {
+  const group = findGroupById(filterTree, gid);
+  if (group && group.conditions[idx]) group.conditions[idx].val = val;
+}
+
+function updateFilterSummary() {
+  const totalConds = countConditions(filterTree);
+  const summaryEl = document.getElementById('filterSummaryText');
+  if (totalConds === 0) {
+    summaryEl.textContent = '未设置数据筛选，将使用全部数据（约8,420条）';
+    document.getElementById('filterEstimate').innerHTML = '预估筛选结果：<strong>约 8,420 条</strong>（全量）';
+  } else {
+    summaryEl.textContent = `已设 ${totalConds} 个条件`;
+    const estimated = Math.floor(8420 * (0.3 + Math.random() * 0.5));
+    document.getElementById('filterEstimate').innerHTML = `预估筛选结果：<strong>约 ${estimated.toLocaleString()} 条</strong>（全量 8,420 条）`;
+  }
+}
+function countConditions(tree) {
+  let count = tree.conditions.length;
+  for (const g of tree.groups) count += countConditions(g);
+  return count;
+}
+
+// ========== REPORT TYPE ==========
+function switchReportType(type) {
+  currentReportType = type;
+  document.querySelectorAll('.report-type-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-rtype="${type}"]`).classList.add('active');
+  document.getElementById('colDimSection').style.display = type === 'cross' ? '' : 'none';
+  if (type === 'list') { rowFields = rowFields.slice(0, 1); valueFields = []; colFields = []; }
+  if (type === 'multi') { /* multi-sheet mode */ }
+  renderDropZones();
+  renderPreview();
+}
+
+// ========== PREVIEW ==========
+function renderPreview() {
+  const table = document.getElementById('previewTable');
+  if (rowFields.length === 0 && valueFields.length === 0) {
+    table.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--text-muted);">📊 请配置行维度和值字段后查看预览</td></tr>';
+    return;
+  }
+  let displayFields = [...rowFields];
+  if (currentReportType === 'cross' && colFields.length > 0) {
+    displayFields = [...rowFields, ...colFields];
+  }
+  const valFields = valueFields.length > 0 ? valueFields : [{ field: '合计 (Total)', agg: 'SUM' }];
+  const allCols = [...displayFields, ...valFields.map(v => `${v.field}(${v.agg})`)];
+  let html = '<thead><tr>';
+  allCols.forEach(c => { html += `<th>${c}</th>`; });
+  html += '</tr></thead><tbody>';
+
+  const data = mockData.slice(0, 20);
+  if (currentReportType === 'group') {
+    // Group by row fields
+    const groups = {};
+    data.forEach(row => {
+      let key = rowFields.map(f => getFieldValue(row, f)).join('|||');
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(row);
+    });
+    let grandTotals = {};
+    valFields.forEach(v => grandTotals[v.field] = 0);
+    Object.entries(groups).forEach(([key, rows], gi) => {
+      rows.forEach((row, ri) => {
+        html += '<tr>';
+        displayFields.forEach(f => { html += `<td>${ri === 0 ? getFieldValue(row, f) : ''}</td>`; });
+        valFields.forEach(v => {
+          const val = parseFloat(getFieldValue(row, v.field)) || 0;
+          html += `<td style="text-align:right;">${val.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>`;
+        });
+        html += '</tr>';
+      });
+      // Subtotal
+      html += '<tr class="subtotal-row">';
+      let firstDone = false;
+      displayFields.forEach(f => {
+        if (!firstDone) { html += '<td><strong>小计</strong></td>'; firstDone = true; }
+        else html += '<td></td>';
+      });
+      valFields.forEach(v => {
+        const sum = rows.reduce((s, r) => s + (parseFloat(getFieldValue(r, v.field)) || 0), 0);
+        grandTotals[v.field] = (grandTotals[v.field] || 0) + sum;
+        html += `<td style="text-align:right;font-weight:600;">${sum.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>`;
+      });
+      html += '</tr>';
+    });
+    // Grand total
+    html += '<tr class="total-row">';
+    let firstDone = false;
+    displayFields.forEach(f => {
+      if (!firstDone) { html += '<td><strong>总计</strong></td>'; firstDone = true; }
+      else html += '<td></td>';
+    });
+    valFields.forEach(v => {
+      html += `<td style="text-align:right;font-weight:700;">${(grandTotals[v.field] || 0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>`;
+    });
+    html += '</tr>';
+  } else if (currentReportType === 'cross') {
+    html = '<thead><tr><th>' + rowFields[0] || '费用分类' + '</th>';
+    const colValues = [...new Set(data.map(r => getFieldValue(r, colFields[0] || '客户')))];
+    colValues.forEach(c => html += `<th>${c}</th>`);
+    html += '<th>合计</th></tr></thead><tbody>';
+    const rowValues = [...new Set(data.map(r => getFieldValue(r, rowFields[0] || '费用分类（有偿/无偿）')))];
+    rowValues.forEach(rv => {
+      html += `<tr><td>${rv}</td>`;
+      let rowTotal = 0;
+      colValues.forEach(cv => {
+        const rows = data.filter(r => getFieldValue(r, rowFields[0] || '费用分类（有偿/无偿）') === rv && getFieldValue(r, colFields[0] || '客户') === cv);
+        const val = rows.reduce((s, r) => s + (parseFloat(getFieldValue(r, '合计 (Total)')) || 0), 0);
+        rowTotal += val;
+        html += `<td style="text-align:right;">${val.toLocaleString('zh-CN',{minimumFractionDigits:0})}</td>`;
+      });
+      html += `<td style="text-align:right;font-weight:600;">${rowTotal.toLocaleString('zh-CN',{minimumFractionDigits:0})}</td></tr>`;
+    });
+    // Column totals
+    html += '<tr class="total-row"><td><strong>合计</strong></td>';
+    let grandTotal = 0;
+    colValues.forEach(cv => {
+      const val = data.filter(r => getFieldValue(r, colFields[0] || '客户') === cv).reduce((s, r) => s + (parseFloat(getFieldValue(r, '合计 (Total)')) || 0), 0);
+      grandTotal += val;
+      html += `<td style="text-align:right;font-weight:700;">${val.toLocaleString('zh-CN',{minimumFractionDigits:0})}</td>`;
+    });
+    html += `<td style="text-align:right;font-weight:700;">${grandTotal.toLocaleString('zh-CN',{minimumFractionDigits:0})}</td></tr>`;
+    html += '</tbody>';
+  } else {
+    // List mode
+    html = '<thead><tr>';
+    allCols.forEach(c => { html += `<th>${c}</th>`; });
+    html += '</tr></thead><tbody>';
+    data.forEach(row => {
+      html += '<tr>';
+      allCols.forEach(col => {
+        let val = getFieldValue(row, col.replace(/\(.*\)$/, '').trim()) || '-';
+        if (!isNaN(parseFloat(val)) && col.match(/\(SUM|AVG|COUNT\)/)) {
+          val = parseFloat(val).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+        html += `<td>${val}</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+  }
+  table.innerHTML = html;
+  applyStyle();
+  const totalRows = currentReportType === 'group' ? Object.keys(mockData.reduce((acc, r) => { acc[getFieldValue(r, rowFields[0])] = true; return acc; }, {})).length * 5 : mockData.length;
+  document.getElementById('previewCount').textContent = `显示前 ${Math.min(20, totalRows)} 行`;
+}
+function getFieldValue(row, fieldName) {
+  const map = {
+    '业务编号 (JOB NO.)': row.jobNo, '总运单 (MAWB)': row.mawb, '分运单 (HAWB)': row.hawb, '日期 (Date)': row.date,
+    '费用分类（有偿/无偿）': row.feeType, '有偿/无偿': row.feeType, '报关单张数': row.declQty,
+    '毛重 (Chargeable Weight)': row.weight, '发票号': row.invoiceNo, '代理服务费 (Agency Fee)': row.agencyFee,
+    '报关费': row.customsFee, '核注清单操作费': row.bondedFee, '查验费': row.inspectionFee, '入库操作费': row.inboundFee,
+    '运输费 (Transfer Charge)': row.transferFee, '合计 (Total)': row.total, '备注 (Remark)': row.remark,
+    '客户': row.customer, '客户指令号 (Customer)': row.custOrderNo, '报关单号 (CDF No.)': row.cdfNo,
+    '中文品名': row.productName, '海关编码 (HSCode)': row.hsCode, '部门': row.dept, '币制': row.currency,
+    '发票币种/原币': row.currency, '小计 (Sub-Total)': Math.round(row.total * 0.85)
+  };
+  if (map[fieldName] !== undefined) return map[fieldName];
+  return row[fieldName] || '';
+}
+function switchPreviewTab(tab, el) {
+  el.parentElement.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('previewCount').textContent = tab === 'sample' ? '显示前 20 行' : '加载全量数据...';
+  if (tab === 'full') { setTimeout(() => { document.getElementById('previewCount').textContent = '共 8,420 行'; renderPreview(); }, 800); }
+  else { renderPreview(); }
+}
+
+// ========== STYLE ==========
+function toggleStyleSection(el) { el.classList.toggle('collapsed'); }
+function applyStyle() {
+  const thBg = document.getElementById('styleHeaderBg').value;
+  const thBold = document.getElementById('styleHeaderBold').checked;
+  const thSize = document.getElementById('styleHeaderSize').value;
+  const bodySize = document.getElementById('styleBodySize').value;
+  const zebra = document.getElementById('styleZebra').value;
+  const grid = document.getElementById('styleGrid').value;
+  const table = document.getElementById('previewTable');
+  if (!table) return;
+  const ths = table.querySelectorAll('th');
+  ths.forEach(th => { th.style.background = thBg; th.style.color = '#fff'; th.style.fontWeight = thBold ? '700' : '500'; th.style.fontSize = thSize; });
+  const tds = table.querySelectorAll('td');
+  tds.forEach(td => { td.style.fontSize = bodySize; });
+  if (zebra === '无') { table.classList.remove('zebra'); }
+  else { table.classList.add('zebra'); }
+  if (grid === '无') { ths.forEach(t => t.style.border = 'none'); tds.forEach(t => t.style.border = 'none'); }
+  else { ths.forEach(t => { t.style.borderBottom = '2px solid var(--border)'; }); tds.forEach(t => { t.style.borderBottom = '1px solid var(--border-light)'; }); }
+}
+
+// ========== DESIGNER ENTRY ==========
+function startDesigner(mode) {
+  currentPage = 'designer';
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-designer').classList.add('active');
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+
+  // Reset
+  rowFields = []; colFields = []; valueFields = []; sortConfigs = [];
+  initFilterTree();
+  document.getElementById('filterBody').style.display = 'none';
+  document.getElementById('filterArrow').textContent = '▶';
+
+  if (mode === 'example-group') {
+    currentReportType = 'group';
+    rowFields = ['费用分类（有偿/无偿）', '中文品名'];
+    valueFields = [{ field: '合计 (Total)', agg: 'SUM' }, { field: '报关费', agg: 'SUM' }];
+    document.querySelectorAll('.report-type-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector('[data-rtype="group"]').classList.add('active');
+    document.getElementById('colDimSection').style.display = 'none';
+  } else if (mode === 'example-list') {
+    currentReportType = 'list';
+    rowFields = ['业务编号 (JOB NO.)', '日期 (Date)', '费用分类（有偿/无偿）', '报关单号 (CDF No.)', '客户', '合计 (Total)', '备注 (Remark)'];
+    document.querySelectorAll('.report-type-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector('[data-rtype="list"]').classList.add('active');
+    document.getElementById('colDimSection').style.display = 'none';
+  } else if (mode === 'example-cross') {
+    currentReportType = 'cross';
+    rowFields = ['费用分类（有偿/无偿）'];
+    colFields = ['客户'];
+    valueFields = [{ field: '合计 (Total)', agg: 'SUM' }];
+    document.querySelectorAll('.report-type-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector('[data-rtype="cross"]').classList.add('active');
+    document.getElementById('colDimSection').style.display = '';
+  } else if (mode === 'example-multi') {
+    currentReportType = 'multi';
+    rowFields = ['费用分类（有偿/无偿）', '中文品名'];
+    valueFields = [{ field: '合计 (Total)', agg: 'SUM' }];
+    document.querySelectorAll('.report-type-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector('[data-rtype="multi"]').classList.add('active');
+    document.getElementById('colDimSection').style.display = 'none';
+  }
+  renderDropZones();
+  renderPreview();
+}
+
+// ========== TEMPLATE SAVE ==========
+function saveTemplate() {
+  if (rowFields.length === 0 && valueFields.length === 0) { showToast('请先配置字段再保存模板', 'warning'); return; }
+  document.getElementById('saveTemplateModal').classList.add('open');
+  document.getElementById('templateNameInput').focus();
+}
+function confirmSaveTemplate() {
+  const name = document.getElementById('templateNameInput').value.trim();
+  if (!name) { showToast('请输入模板名称', 'warning'); return; }
+  const typeName = { list: '清单报表', group: '分组报表', cross: '交叉报表', multi: '多Sheet报表' };
+  myTemplates.push({
+    name, type: typeName[currentReportType], createdAt: new Date().toISOString().slice(0, 10),
+    modifiedAt: new Date().toISOString().slice(0, 10),
+    rowFields: [...rowFields], colFields: [...colFields], valueFields: [...valueFields], reportType: currentReportType
+  });
+  document.getElementById('templateNameInput').value = '';
+  closeModal('saveTemplateModal');
+  updateTemplateList();
+  showToast('模板已保存！下次在「我的模板」中直接使用', 'success');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function updateTemplateList() {
+  const tbody = document.getElementById('myTemplatesBody');
+  const empty = document.getElementById('myTemplatesEmpty');
+  const countEl = document.getElementById('myTemplateCount');
+  countEl.textContent = myTemplates.length;
+  if (myTemplates.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+  tbody.innerHTML = myTemplates.map((t, i) => `<tr>
+    <td><strong>${t.name}</strong></td>
+    <td><span class="type-tag ${t.reportType === 'group' ? 'group' : t.reportType === 'list' ? 'list' : t.reportType === 'cross' ? 'cross' : 'multi'}">${t.type}</span></td>
+    <td>${t.createdAt}</td><td>${t.modifiedAt}</td>
+    <td class="actions">
+      <button class="btn btn-xs btn-outline" onclick="useTemplate(${i})">使用</button>
+      <button class="btn btn-xs btn-ghost" onclick="duplicateTemplate(${i})">复制</button>
+      <button class="btn btn-xs btn-ghost btn-danger" onclick="deleteTemplate(${i})">删除</button>
+    </td></tr>`).join('');
+}
+function useTemplate(idx) {
+  const t = myTemplates[idx];
+  startDesigner('blank');
+  currentReportType = t.reportType;
+  rowFields = [...t.rowFields];
+  colFields = [...t.colFields];
+  valueFields = [...t.valueFields];
+  document.querySelectorAll('.report-type-tab').forEach(tb => tb.classList.remove('active'));
+  document.querySelector(`[data-rtype="${t.reportType}"]`).classList.add('active');
+  document.getElementById('colDimSection').style.display = t.reportType === 'cross' ? '' : 'none';
+  renderDropZones();
+  renderPreview();
+  showToast(`已加载模板「${t.name}」，修改周期即可生成账单`, 'success');
+}
+function duplicateTemplate(idx) {
+  const t = myTemplates[idx];
+  myTemplates.push({ ...t, name: t.name + ' (副本)', createdAt: new Date().toISOString().slice(0, 10), modifiedAt: new Date().toISOString().slice(0, 10), rowFields: [...t.rowFields], colFields: [...t.colFields], valueFields: [...t.valueFields] });
+  updateTemplateList();
+  showToast('模板已复制', 'success');
+}
+function deleteTemplate(idx) {
+  if (!confirm(`确定删除模板「${myTemplates[idx].name}」？`)) return;
+  myTemplates.splice(idx, 1);
+  updateTemplateList();
+  showToast('模板已删除', 'success');
+}
+
+// ========== BILL GENERATION ==========
+function generateBill() {
+  if (rowFields.length === 0 && valueFields.length === 0) { showToast('请至少配置行维度字段和值字段', 'warning'); return; }
+  const name = prompt('请输入账单名称：', `${document.getElementById('dataCustomer').value}_${document.getElementById('dataPeriod').value}_费用账单`);
+  if (!name) return;
+  const typeName = { list: '清单报表', group: '分组报表', cross: '交叉报表', multi: '多Sheet报表' };
+  savedBills.push({
+    name, customer: document.getElementById('dataCustomer').value, period: document.getElementById('dataPeriod').value,
+    type: typeName[currentReportType], total: '58,500.00', time: new Date().toLocaleString('zh-CN'), status: '已生成'
+  });
+  updateBillList();
+  navTo('bill-list');
+  showToast(`账单「${name}」已生成！`, 'success');
+}
+function updateBillList() {
+  const tbody = document.getElementById('billListBody');
+  if (savedBills.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="icon">📋</div><h4>还没有生成过账单</h4><p>去「我的模板」选择模板开始制作第一份账单</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = savedBills.map(b => `<tr>
+    <td><strong>${b.name}</strong></td><td>${b.customer}</td><td>${b.period}</td><td>${b.type}</td>
+    <td style="text-align:right;">${b.total}</td><td>${b.time}</td><td><span style="font-size:11px;padding:2px 8px;border-radius:10px;background:#e8f5e9;color:#2e7d32;">${b.status}</span></td>
+    <td class="actions">
+      <button class="btn btn-xs btn-outline">查看</button>
+      <button class="btn btn-xs btn-ghost" onclick="startDesigner('blank');navTo('templates');">编辑</button>
+      <button class="btn btn-xs btn-ghost" onclick="exportBill('xlsx')">导出</button>
+    </td></tr>`).join('');
+}
+
+// ========== EXPORT ==========
+function toggleExportMenu() {
+  const menu = document.getElementById('exportMenu');
+  menu.style.display = menu.style.display === 'none' ? '' : 'none';
+}
+function exportBill(format) {
+  document.getElementById('exportMenu').style.display = 'none';
+  showToast(`正在导出 ${format.toUpperCase()} 文件...`, 'success');
+}
+
+// ========== TOAST ==========
+function showToast(msg, type) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = `toast ${type} show`;
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => { toast.classList.remove('show'); }, 2500);
+}
+
+// ========== KEYBOARD SHORTCUTS ==========
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 's') { e.preventDefault(); if (currentPage === 'designer') saveTemplate(); }
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); if (currentPage === 'designer') generateBill(); }
+});
+
+// Close export menu on outside click
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#exportMenu') && !e.target.closest('button')) {
+    document.getElementById('exportMenu').style.display = 'none';
+  }
+});
+</script>
+</body>
+</html>

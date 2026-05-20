@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>报价单</title>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-primary:              #1E40AF;
+      --color-primary-container:    #DBEAFE;
+      --color-on-primary:           #ffffff;
+      --color-background:                 #FFFFFF;
+      --color-surface-container-lowest:   #F9FAFB;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #F3F4F6;
+      --color-surface-container-high:     #E5E7EB;
+      --color-surface-container-highest:  #D1D5DB;
+      --color-on-surface:           #111827;
+      --color-on-surface-variant:   #6B7280;
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      --color-danger:   #ea580c;
+      --color-outline:          #D1D5DB;
+      --color-outline-variant:  #E5E7EB;
+      --radius-sm:   0.375rem;
+      --radius-md:   0.5rem;
+      --radius-lg:   0.75rem;
+      --radius-xl:   1rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      --shadow-card:   0 2px 8px rgba(0,0,0,0.10);
+      --shadow-float:  0 10px 25px rgba(0,0,0,0.15);
+      --shadow-dialog: 0 25px 50px rgba(0,0,0,0.20);
+      --font-sans: "Inter", "Noto Sans SC", system-ui, sans-serif;
+    }
+
+    /* === 自定义 CSS === */
+    html { scroll-behavior: smooth; }
+    body { -webkit-tap-highlight-color: transparent; }
+
+    /* 密码门抖动动画 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    .shake { animation: shake 0.4s ease-in-out; }
+
+    /* Toast 滑入 */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    .toast-enter { animation: slideUp 0.3s ease-out; }
+
+    /* 骨架屏脉冲 */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton-line {
+      background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 4px;
+    }
+
+    /* 评论行展开过渡 */
+    .comment-row {
+      display: none;
+    }
+    .comment-row.open {
+      display: table-row;
+    }
+
+    /* 确认弹窗滑入 */
+    @keyframes dialogSlideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    .dialog-slide-up { animation: dialogSlideUp 0.3s ease-out; }
+
+    /* 内容区淡入 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1;  transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.4s ease-out; }
+
+    /* 滚动条美化 */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 8px; }
+
+    /* === 视图切换按钮 === */
+    #view-toggle {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid #d1d5db;
+      border-radius: 20px;
+      padding: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #6b7280;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      transition: all 0.2s;
+    }
+    #view-toggle:hover { box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+    #view-toggle .vt-option {
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    #view-toggle .vt-option.active {
+      background: #1E40AF;
+      color: #fff;
+    }
+    /* 密码门隐藏时也隐藏切换按钮 */
+    .gate-visible #view-toggle { display: none; }
+
+    /* === 桌面端适配 === */
+    .view-desktop { max-width: 1080px !important; }
+    .view-desktop #password-gate,
+    .view-desktop #expired-screen,
+    .view-desktop #invalid-screen,
+    .view-desktop #confirm-dialog { max-width: 1080px !important; }
+    .view-desktop .desktop-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 20px !important; }
+    .view-desktop .desktop-grid > .desktop-left { padding-right: 10px; }
+    .view-desktop .desktop-grid > .desktop-right { padding-left: 10px; }
+    .view-desktop #fee-table { font-size: 14px; }
+    .view-desktop #fee-table th,
+    .view-desktop #fee-table td { padding: 10px 14px; }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-sans min-h-screen flex justify-center">
+
+  <!-- ====== 主容器 (移动端 100% / 桌面端 480px 居中) ====== -->
+  <div id="app" class="w-full max-w-[480px] min-h-screen bg-background relative" style="box-shadow: 0 0 40px rgba(0,0,0,0.08);">
+
+    <!-- ====== 视图切换按钮 ====== -->
+    <div id="view-toggle" title="切换电脑端/手机端视图">
+      <span class="vt-option active" data-view="mobile">📱 手机端</span>
+      <span class="vt-option" data-view="desktop">🖥 电脑端</span>
+    </div>
+
+    <!-- ====== 状态 1: 加载骨架屏 ====== -->
+    <div id="skeleton-screen" class="p-5 space-y-5 hidden">
+      <div class="skeleton-line h-10 w-32"></div>
+      <div class="skeleton-line h-5 w-48"></div>
+      <div class="skeleton-line h-5 w-56"></div>
+      <div class="space-y-3 mt-8">
+        <div class="skeleton-line h-4 w-full"></div>
+        <div class="skeleton-line h-4 w-full"></div>
+        <div class="skeleton-line h-4 w-3/4"></div>
+      </div>
+    </div>
+
+    <!-- ====== 状态 2: 密码验证门 ====== -->
+    <div id="password-gate" class="absolute inset-0 z-50 flex items-center justify-center bg-white" style="max-width:480px;margin:0 auto;">
+      <div id="password-card" class="w-full px-8 py-12 text-center">
+        <!-- LOGO -->
+        <img id="gate-logo"
+             src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23E5E7EB'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='28' fill='%239CA3AF' font-family='sans-serif'%3ELOGO%3C/text%3E%3C/svg%3E"
+             alt="LOGO" class="w-16 h-16 mx-auto mb-6 rounded-xl object-cover" />
+
+        <h2 class="text-lg font-semibold text-on-surface mb-2">报价单访问验证</h2>
+        <p class="text-sm text-on-surface-variant mb-8">请输入访问密码以查看报价详情</p>
+
+        <!-- 密码输入 -->
+        <div id="pwd-input-group" class="relative">
+          <input id="pwd-input" type="password" maxlength="20"
+                 class="w-full px-4 py-3 text-center text-lg tracking-widest border border-outline rounded-lg focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors"
+                 placeholder="请输入密码" autocomplete="off" />
+          <p id="pwd-error" class="text-sm text-error mt-3 hidden">密码错误，请重试</p>
+        </div>
+
+        <!-- 按钮 -->
+        <button id="pwd-submit-btn"
+                class="mt-6 w-full bg-primary text-on-primary py-3 rounded-lg text-base font-medium hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2">
+          <span id="pwd-btn-text">确认查看</span>
+          <span id="pwd-btn-spinner" class="hidden w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+        </button>
+
+        <!-- 冷却倒计时 -->
+        <p id="pwd-cooldown" class="text-sm text-on-surface-variant mt-4 hidden">请等待 <span id="pwd-cooldown-sec">5</span> 秒后重试</p>
+      </div>
+    </div>
+
+    <!-- ====== 状态 3: 内容区(通过验证后展示) ====== -->
+    <div id="content-screen" class="hidden">
+
+      <!-- ====== 头部：LOGO + 标题 ====== -->
+      <div class="bg-primary px-5 pt-6 pb-8 text-white">
+        <div class="flex items-center gap-3 mb-4">
+          <img id="header-logo"
+               src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='rgba(255,255,255,0.2)'/%3E%3Ctext x='24' y='32' text-anchor='middle' font-size='20' fill='white' font-family='sans-serif'%3ELOGO%3C/text%3E%3C/svg%3E"
+               alt="LOGO" class="w-12 h-12 rounded-xl object-cover" />
+          <div>
+            <p class="text-sm text-white/70" id="head-quote-no"></p>
+            <h1 class="text-lg font-bold" id="head-quote-name"></h1>
+          </div>
+        </div>
+        <span class="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-white/20" id="head-round"></span>
+      </div>
+
+      <!-- ====== 卡片：报价头信息 ====== -->
+      <div class="px-4 -mt-4">
+        <div class="bg-surface rounded-xl shadow-card p-5 fade-in">
+          <div class="grid grid-cols-2 gap-x-4 gap-y-3">
+            <div class="col-span-2">
+              <label class="text-xs text-on-surface-variant">供应商</label>
+              <p class="text-sm font-medium text-on-surface" id="info-company"></p>
+            </div>
+            <div>
+              <label class="text-xs text-on-surface-variant">币种</label>
+              <p class="text-sm font-medium text-on-surface" id="info-currency"></p>
+            </div>
+            <div>
+              <label class="text-xs text-on-surface-variant">报价轮次</label>
+              <p class="text-sm font-medium text-on-surface" id="info-round"></p>
+            </div>
+            <div class="col-span-2">
+              <label class="text-xs text-on-surface-variant">有效期</label>
+              <p class="text-sm font-medium text-on-surface" id="info-validity"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====== 卡片：费用明细表 ====== -->
+      <div class="px-4 mt-4">
+        <div class="bg-surface rounded-xl shadow-card overflow-hidden fade-in">
+          <div class="px-5 py-3 border-b border-outline-variant/50">
+            <h3 class="text-sm font-semibold text-on-surface">费用明细</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full" id="fee-table">
+              <thead>
+                <tr class="bg-surface-container text-xs text-on-surface-variant">
+                  <th class="px-3 py-2.5 text-left font-medium w-[36%]">费用大类</th>
+                  <th class="px-3 py-2.5 text-left font-medium">明细费用名称</th>
+                  <th class="px-3 py-2.5 text-center font-medium">单位</th>
+                  <th class="px-3 py-2.5 text-right font-medium">单价</th>
+                  <th class="px-3 py-2.5 text-center font-medium w-[44px]">备注</th>
+                </tr>
+              </thead>
+              <tbody id="fee-tbody"></tbody>
+            </table>
+          </div>
+          <!-- 空态 -->
+          <div id="fee-empty" class="hidden py-12 text-center text-sm text-on-surface-variant">
+            <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-3 opacity-40"></i>
+            <p>暂无费用明细</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====== 声明区 ====== -->
+      <div class="px-4 mt-4">
+        <div class="bg-surface-container-lowest rounded-xl p-4 border-l-4 border-primary fade-in">
+          <h3 class="text-sm font-semibold text-on-surface mb-2">声明</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed whitespace-pre-line" id="declaration-text"></p>
+        </div>
+      </div>
+
+      <!-- ====== 底部操作按钮 ====== -->
+      <div class="px-4 mt-4 mb-6 space-y-3 fade-in">
+        <button id="btn-accept" class="w-full bg-primary text-on-primary py-3 rounded-lg text-base font-medium hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2">
+          <i data-lucide="check-circle" class="w-5 h-5"></i>
+          确认接受报价
+        </button>
+        <button id="btn-dispute" class="w-full bg-orange-50 text-danger py-3 rounded-lg text-base font-medium hover:bg-orange-100 active:scale-[0.98] transition-all border border-orange-200 inline-flex items-center justify-center gap-2">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          对报价有异议
+        </button>
+        <!-- 异议展开区 -->
+        <div id="dispute-area" class="hidden space-y-3">
+          <textarea id="dispute-text" maxlength="500"
+                    class="w-full border border-orange-200 rounded-lg p-3 text-sm resize-none focus:outline-none focus:border-danger focus:ring-2 focus:ring-danger/20"
+                    rows="3" placeholder="请描述您的异议内容..."></textarea>
+          <div class="flex gap-3">
+            <button id="btn-dispute-cancel" class="flex-1 bg-surface-container text-on-surface py-2.5 rounded-lg text-sm font-medium hover:bg-surface-container-high transition-colors">
+              取消
+            </button>
+            <button id="btn-dispute-submit" class="flex-1 bg-danger text-white py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition-all">
+              提交异议
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部链接有效期提示 -->
+      <div class="px-4 pb-8 text-center text-xs text-on-surface-variant" id="link-validity"></div>
+
+    </div><!-- /#content-screen -->
+
+
+    <!-- ====== 状态 4: 链接已过期 ====== -->
+    <div id="expired-screen" class="hidden absolute inset-0 bg-white flex flex-col items-center justify-center px-8 text-center" style="max-width:480px;margin:0 auto;">
+      <div class="w-20 h-20 rounded-full bg-surface-container flex items-center justify-center mb-6">
+        <i data-lucide="clock-off" class="w-10 h-10 text-on-surface-variant"></i>
+      </div>
+      <h2 class="text-lg font-semibold text-on-surface mb-2">链接已失效</h2>
+      <p class="text-sm text-on-surface-variant mb-6">该报价链接已过期，请联系客服获取最新报价</p>
+      <p class="text-xs text-on-surface-variant" id="expired-contact"></p>
+    </div>
+
+    <!-- ====== 状态 5: 无效链接 ====== -->
+    <div id="invalid-screen" class="hidden absolute inset-0 bg-white flex flex-col items-center justify-center px-8 text-center" style="max-width:480px;margin:0 auto;">
+      <div class="w-20 h-20 rounded-full bg-surface-container flex items-center justify-center mb-6">
+        <i data-lucide="file-x" class="w-10 h-10 text-on-surface-variant"></i>
+      </div>
+      <h2 class="text-lg font-semibold text-on-surface mb-2">无效的报价链接</h2>
+      <p class="text-sm text-on-surface-variant">请核对链接是否正确，或联系客服获取有效报价链接</p>
+    </div>
+
+    <!-- ====== 状态 6: 确认接受弹窗 ====== -->
+    <div id="confirm-dialog" class="hidden absolute inset-0 z-50 flex items-end sm:items-center justify-center" style="max-width:480px;margin:0 auto;">
+      <div class="absolute inset-0 bg-black/40" id="confirm-overlay"></div>
+      <div class="relative bg-white rounded-t-2xl sm:rounded-2xl w-full sm:w-[360px] p-6 shadow-dialog dialog-slide-up">
+        <h3 class="text-base font-semibold text-on-surface mb-2 text-center">确认接受报价</h3>
+        <p class="text-sm text-on-surface-variant mb-6 text-center">确认接受此报价后将通知供应商，并由客服进行二次确认后生效。</p>
+        <div class="flex gap-3">
+          <button id="btn-confirm-cancel" class="flex-1 bg-surface-container text-on-surface py-2.5 rounded-lg text-sm font-medium hover:bg-surface-container-high transition-colors">
+            再想想
+          </button>
+          <button id="btn-confirm-ok" class="flex-1 bg-primary text-on-primary py-2.5 rounded-lg text-sm font-medium hover:opacity-90 transition-all">
+            确认接受
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== Toast 通知 ====== -->
+    <div id="toast" class="hidden absolute bottom-6 left-4 right-4 z-50 flex justify-center" style="max-width:480px;margin:0 auto;">
+      <div class="bg-on-surface text-white px-5 py-3 rounded-lg shadow-float text-sm font-medium toast-enter inline-flex items-center gap-2" id="toast-msg"></div>
+    </div>
+
+  </div><!-- /#app -->
+
+  <script>
+  $(function() {
+
+    // ==================== MOCK DATA ====================
+    var mockQuotes = {
+      'demo': {
+        id: 'q-001',
+        quoteNo: 'SQ20260315001',
+        name: '应用材料-仓储运输报价2026Q2',
+        customerName: '应用材料（中国）有限公司',
+        company: '上海泓明供应链有限公司',
+        currency: 'CNY',
+        taxIncluded: true,
+        taxRate: '6%',
+        validFrom: '2026-05-15',
+        validTo: '2026-08-15',
+        currentRound: 2,
+        declaration: '1. This quotation constitutes an official commercial document containing HMG\'s confidential information. Disclosure or transfer of any content herein is strictly prohibited without prior authorization from HMG. All rights are reserved by HMG.\n   本报价为正式商业文件，内容包含HMG保密信息，未经HMG授权或允许，不得泄露和转让。HMG保留所有权利。\n\n2. Charges for services not explicitly listed above shall be subject to a separate quotation prior to service commencement.\n   任何在上述报价中没有提及的项目，在操作前均需另行报价。\n\n3. Standard working hours are 9:00 AM to 17:30 PM from Monday to Friday. Any operations conducted outside these hours shall be deemed overtime. Overtime duration less than one full hour shall be calculated as one hour. In accordance with operational safety regulations, warehouse operations require a minimum of two personnel to be present simultaneously; therefore, overtime charges shall be calculated based on at least two manpower units.\n   正常工作时间为：星期一至五上午9:00至17:30，其他时间工作均视为加班。加班时间少于一小时，按一小时计算。根据操作规程，进出库操作要求至少两个人同时进行，所以加班至少需要两个人。',
+        fees: [
+          { group: '仓储', l1: '仓储服务', l2: '入库服务', l3: '进仓费',      unit: '票',   price: 380,   lineDiscount: 100, discountPrice: 380,  note: 'min 200元/票' },
+          { group: '仓储', l1: '仓储服务', l2: '存储服务', l3: '仓储费',      unit: '㎡/天', price: 2.5,  lineDiscount: 95,  discountPrice: 2.38, note: '按实际面积计算' },
+          { group: '仓储', l1: '仓储服务', l2: '出库服务', l3: '出仓费',      unit: '票',   price: 380,   lineDiscount: 100, discountPrice: 380,  note: '' },
+          { group: '仓储', l1: '仓储服务', l2: '增值服务', l3: '贴标费',      unit: '件',   price: 5,     lineDiscount: 100, discountPrice: 5,    note: '' },
+          { group: '运输', l1: '运输服务', l2: '国内运输', l3: '公路运输费',    unit: 'kg/km', price: 0.85, lineDiscount: 95,  discountPrice: 0.81, note: 'min 300元/票' },
+          { group: '运输', l1: '运输服务', l2: '国内运输', l3: '整车运输费',    unit: '车',   price: 2500,  lineDiscount: 100, discountPrice: 2500, note: '' },
+          { group: '关务', l1: '关务服务', l2: '进口报关', l3: '进口报关费',    unit: '票',   price: 500,   lineDiscount: 100, discountPrice: 500,  note: '' },
+          { group: '关务', l1: '关务服务', l2: '海关查验', l3: '海关查验服务费', unit: '票',   price: 800,   lineDiscount: 100, discountPrice: 800,  note: '' },
+          { group: '其他', l1: '其他服务', l2: '信息系统', l3: 'WMS系统使用费',  unit: '人/月',price: 500,   lineDiscount: 100, discountPrice: 500,  note: '' },
+          { group: '其他', l1: '其他服务', l2: '保险',     l3: '货物保险费',    unit: '票',   price: 0,     lineDiscount: 100, discountPrice: 0,    note: '实报实销' }
+        ]
+      }
+    };
+
+    // L1 彩色边框 (4色循环)
+    var l1Colors = [
+      'border-l-blue-600',   // blue
+      'border-l-emerald-500', // teal
+      'border-l-amber-500',   // amber
+      'border-l-purple-500'   // purple
+    ];
+    // 对应的文字色
+    var l1TextColors = ['text-blue-700', 'text-emerald-700', 'text-amber-700', 'text-purple-700'];
+
+    // ==================== URL 参数解析 ====================
+    function getParam(name) {
+      var m = location.search.match(new RegExp('[?&]' + name + '=([^&]*)'));
+      return m ? decodeURIComponent(m[1]) : null;
+    }
+
+    var cid   = getParam('cid') || 'demo';
+    var pwd   = getParam('pwd')  || '888888';  // 默认密码 888888
+    var quote = mockQuotes[cid] || null;
+
+    // ==================== 密码门逻辑 ====================
+    var pwdFailCount = 0;
+    var pwdCooldown  = false;
+    var cooldownTimer = null;
+
+    function showPwdError(msg) {
+      $('#pwd-error').text(msg || '密码错误，请重试').removeClass('hidden');
+      $('#pwd-input-group').addClass('shake');
+      setTimeout(function() { $('#pwd-input-group').removeClass('shake'); }, 400);
+      $('#pwd-input').val('').focus();
+    }
+
+    function startCooldown() {
+      pwdCooldown = true;
+      var sec = 5;
+      $('#pwd-submit-btn').prop('disabled', true).addClass('opacity-50');
+      $('#pwd-cooldown').removeClass('hidden');
+      $('#pwd-cooldown-sec').text(sec);
+      cooldownTimer = setInterval(function() {
+        sec--;
+        $('#pwd-cooldown-sec').text(sec);
+        if (sec <= 0) {
+          clearInterval(cooldownTimer);
+          cooldownTimer = null;
+          pwdCooldown = false;
+          pwdFailCount = 0;
+          $('#pwd-submit-btn').prop('disabled', false).removeClass('opacity-50');
+          $('#pwd-cooldown').addClass('hidden');
+          $('#pwd-error').addClass('hidden');
+        }
+      }, 1000);
+    }
+
+    function submitPassword() {
+      if (pwdCooldown) return;
+      var input = $.trim($('#pwd-input').val());
+      if (!input) {
+        showPwdError('请输入访问密码');
+        return;
+      }
+      // 显示加载
+      $('#pwd-btn-text').addClass('hidden');
+      $('#pwd-btn-spinner').removeClass('hidden');
+      $('#pwd-submit-btn').prop('disabled', true);
+
+      // 模拟网络延迟
+      setTimeout(function() {
+        $('#pwd-btn-text').removeClass('hidden');
+        $('#pwd-btn-spinner').addClass('hidden');
+        $('#pwd-submit-btn').prop('disabled', false);
+
+        if (input === pwd) {
+          // 成功
+          sessionStorage.setItem('h5_quote_auth_' + cid, 'true');
+          $('#pwd-error').addClass('hidden');
+          $('#app').removeClass('gate-visible');
+          $('#password-gate').fadeOut(300, function() {
+            renderContent();
+          });
+        } else {
+          // 失败
+          pwdFailCount++;
+          if (pwdFailCount >= 3) {
+            showPwdError('密码错误次数过多');
+            startCooldown();
+          } else {
+            showPwdError('密码错误，请重试（还剩 ' + (3 - pwdFailCount) + ' 次尝试）');
+          }
+        }
+      }, 400);
+    }
+
+    $('#pwd-submit-btn').on('click', submitPassword);
+    $('#pwd-input').on('keydown', function(e) {
+      if (e.key === 'Enter') submitPassword();
+    });
+
+    // ==================== 渲染内容 ====================
+    function renderContent() {
+      if (!quote) {
+        $('#password-gate').hide();
+        $('#invalid-screen').removeClass('hidden');
+        return;
+      }
+
+      // 检查是否过期
+      var now = new Date();
+      var validToDate = new Date(quote.validTo);
+      validToDate.setHours(23, 59, 59, 999);
+      if (now > validToDate) {
+        $('#password-gate').hide();
+        $('#expired-screen').removeClass('hidden');
+        $('#expired-contact').text('链接有效期至 ' + quote.validTo + '，请拨打客服热线获取最新报价');
+        return;
+      }
+
+      $('#password-gate').hide();
+
+      // === 头信息 ===
+      $('#head-quote-no').text(quote.quoteNo);
+      $('#head-quote-name').text(quote.name);
+      $('#head-round').text('第 ' + quote.currentRound + ' 轮报价');
+      $('#info-company').text(quote.company);
+      $('#info-currency').text(quote.currency === 'CNY' ? '人民币 (CNY)' : quote.currency);
+      $('#info-round').text('第 ' + quote.currentRound + ' 轮');
+      $('#info-validity').text(quote.validFrom + ' 至 ' + quote.validTo);
+      $('#declaration-text').text(quote.declaration);
+      $('#link-validity').text('链接有效期至 ' + quote.validTo);
+
+      // === 费用明细表 ===
+      renderFeeTable();
+
+      // 显示内容
+      $('#content-screen').removeClass('hidden');
+      lucide.createIcons();
+    }
+
+    // ==================== 费用表渲染 (rowspan 合并 L1) ====================
+    function renderFeeTable() {
+      var fees = quote.fees;
+      if (!fees || fees.length === 0) {
+        $('#fee-table').addClass('hidden');
+        $('#fee-empty').removeClass('hidden');
+        return;
+      }
+
+      // 按 L1 分组，计算 rowspan
+      var groups = [];
+      var currentL1 = null;
+      for (var i = 0; i < fees.length; i++) {
+        if (fees[i].l1 !== currentL1) {
+          currentL1 = fees[i].l1;
+          groups.push({ l1: currentL1, count: 1, startIndex: i });
+        } else {
+          groups[groups.length - 1].count++;
+        }
+      }
+
+      // 恢复评论数据
+      var comments = {};
+      try {
+        var saved = sessionStorage.getItem('h5_quote_comments_' + cid);
+        if (saved) comments = JSON.parse(saved);
+      } catch(e) {}
+
+      // 构建行
+      var colorIdx = 0;
+      var rowsHtml = '';
+      var l1Rendered = {};
+      var l1ColorMap = {};
+
+      for (var g = 0; g < groups.length; g++) {
+        var grp = groups[g];
+        l1ColorMap[grp.l1] = colorIdx % l1Colors.length;
+        colorIdx++;
+      }
+
+      for (var i = 0; i < fees.length; i++) {
+        var f = fees[i];
+        var isFirstOfGroup = !l1Rendered[f.l1];
+        var rowspan = 0;
+        for (var g2 = 0; g2 < groups.length; g2++) {
+          if (groups[g2].l1 === f.l1) { rowspan = groups[g2].count; break; }
+        }
+
+        var colorClass = l1Colors[l1ColorMap[f.l1]];
+        var textColorClass = l1TextColors[l1ColorMap[f.l1]];
+
+        // 价格显示
+        var priceHtml;
+        if (f.lineDiscount < 100 && f.lineDiscount > 0) {
+          priceHtml = '<span class="font-semibold text-sm">¥' + f.discountPrice.toFixed(2) + '</span>' +
+                      '<span class="text-xs text-on-surface-variant line-through ml-1.5">¥' + f.price.toFixed(2) + '</span>' +
+                      '<span class="inline-block ml-1 text-[10px] text-orange-600 bg-orange-50 px-1 py-0.5 rounded">' + f.lineDiscount + '折</span>';
+        } else if (f.price === 0) {
+          priceHtml = '<span class="text-xs text-on-surface-variant">实报实销</span>';
+        } else {
+          priceHtml = '<span class="font-semibold text-sm">¥' + f.discountPrice.toFixed(2) + '</span>';
+        }
+
+        // 评论图标状态
+        var hasComment = comments[i] && comments[i].text && comments[i].text.trim() !== '';
+        var commentIcon = hasComment
+          ? '<i data-lucide="message-square-dot" class="w-4 h-4 text-primary"></i>'
+          : '<i data-lucide="message-square-plus" class="w-4 h-4 text-on-surface-variant/40 hover:text-primary transition-colors"></i>';
+
+        // 评论预览
+        var commentPreview = '';
+        if (hasComment) {
+          var preview = comments[i].text.replace(/\s/g, ' ').substring(0, 20);
+          commentPreview = '<div class="comment-preview text-[11px] text-on-surface-variant mt-0.5 truncate max-w-[80px]">' + preview + (comments[i].text.length > 20 ? '...' : '') + '</div>';
+        }
+
+        rowsHtml += '<tr class="fee-row hover:bg-surface-container/30 transition-colors" data-row="' + i + '">';
+
+        // L1 列（仅首行渲染 + rowspan）
+        if (isFirstOfGroup) {
+          l1Rendered[f.l1] = true;
+          rowsHtml += '<td class="px-3 py-3 border-l-4 ' + colorClass + ' align-middle" rowspan="' + rowspan + '">' +
+                        '<span class="text-sm font-semibold ' + textColorClass + '">' + f.l1 + '</span>' +
+                      '</td>';
+        }
+
+        // L3 列
+        rowsHtml += '<td class="px-3 py-3">' +
+                      '<p class="text-sm font-medium text-on-surface">' + f.l3 + '</p>' +
+                    '</td>';
+
+        // 单位
+        rowsHtml += '<td class="px-3 py-3 text-center">' +
+                      '<span class="inline-block px-2 py-0.5 rounded text-[11px] bg-surface-container text-on-surface-variant">' + f.unit + '</span>' +
+                    '</td>';
+
+        // 单价
+        rowsHtml += '<td class="px-3 py-3 text-right whitespace-nowrap">' + priceHtml + '</td>';
+
+        // 备注按钮
+        rowsHtml += '<td class="px-3 py-3 text-center align-middle">' +
+                      '<button class="comment-toggle-btn p-1 rounded hover:bg-surface-container transition-colors" data-row="' + i + '">' +
+                        commentIcon +
+                      '</button>' +
+                      commentPreview +
+                    '</td>';
+
+        rowsHtml += '</tr>';
+
+        // 评论展开行
+        rowsHtml += '<tr class="comment-row" id="comment-row-' + i + '">' +
+                      '<td colspan="5" class="px-4 py-3 bg-blue-50/50">' +
+                        '<textarea class="comment-textarea w-full border border-outline rounded-lg p-3 text-sm resize-none focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" ' +
+                                  'rows="2" maxlength="500" placeholder="请输入对此项费用的备注/点评..."></textarea>' +
+                        '<div class="flex items-center justify-between mt-2">' +
+                          '<span class="comment-char-count text-[11px] text-on-surface-variant">0/500</span>' +
+                          '<div class="flex gap-2">' +
+                            '<button class="comment-cancel-btn text-sm text-on-surface-variant px-3 py-1.5 rounded-md hover:bg-surface-container transition-colors">取消</button>' +
+                            '<button class="comment-save-btn text-sm bg-primary text-on-primary px-4 py-1.5 rounded-md hover:opacity-90 transition-all">提交</button>' +
+                          '</div>' +
+                        '</div>' +
+                      '</td>' +
+                    '</tr>';
+      }
+
+      $('#fee-tbody').html(rowsHtml);
+
+      // 恢复已保存的评论文字
+      for (var i = 0; i < fees.length; i++) {
+        if (comments[i] && comments[i].text) {
+          $('#comment-row-' + i + ' .comment-textarea').val(comments[i].text);
+          updateCharCount(i);
+        }
+      }
+
+      lucide.createIcons();
+    }
+
+    // ==================== 评论展开/收起逻辑 ====================
+    $(document).on('click', '.comment-toggle-btn', function() {
+      var row = $(this).data('row');
+      var $commentRow = $('#comment-row-' + row);
+      if ($commentRow.hasClass('open')) {
+        $commentRow.removeClass('open');
+      } else {
+        // 关闭所有其他展开的评论
+        $('.comment-row.open').removeClass('open');
+        $commentRow.addClass('open');
+        $('#comment-row-' + row + ' .comment-textarea').focus();
+      }
+    });
+
+    $(document).on('click', '.comment-cancel-btn', function() {
+      var row = $(this).closest('.comment-row').attr('id').replace('comment-row-', '');
+      // 恢复原文本
+      var comments = loadComments();
+      var $textarea = $('#comment-row-' + row + ' .comment-textarea');
+      if (comments[row] && comments[row].text) {
+        $textarea.val(comments[row].text);
+      } else {
+        $textarea.val('');
+      }
+      $('#comment-row-' + row).removeClass('open');
+    });
+
+    $(document).on('click', '.comment-save-btn', function() {
+      var row = $(this).closest('.comment-row').attr('id').replace('comment-row-', '');
+      var text = $.trim($('#comment-row-' + row + ' .comment-textarea').val());
+
+      if (!text) {
+        showToast('请输入备注内容');
+        return;
+      }
+
+      // 保存到 sessionStorage
+      var comments = loadComments();
+      comments[row] = { text: text, time: new Date().toISOString() };
+      saveComments(comments);
+
+      // 关闭展开行
+      $('#comment-row-' + row).removeClass('open');
+
+      // 更新图标状态
+      var $toggleBtn = $('.comment-toggle-btn[data-row="' + row + '"]');
+      $toggleBtn.find('i').replaceWith('<i data-lucide="message-square-dot" class="w-4 h-4 text-primary"></i>');
+
+      // 更新预览
+      var preview = text.replace(/\s/g, ' ').substring(0, 20);
+      var $preview = $toggleBtn.siblings('.comment-preview');
+      if ($preview.length === 0) {
+        $toggleBtn.after('<div class="comment-preview text-[11px] text-on-surface-variant mt-0.5 truncate max-w-[80px]">' + preview + (text.length > 20 ? '...' : '') + '</div>');
+      } else {
+        $preview.text(preview + (text.length > 20 ? '...' : '')).show();
+      }
+
+      lucide.createIcons();
+      showToast('备注已提交，客服将尽快回复', 'success');
+    });
+
+    // 字数计数
+    $(document).on('input', '.comment-textarea', function() {
+      var row = $(this).closest('.comment-row').attr('id').replace('comment-row-', '');
+      updateCharCount(row);
+    });
+
+    function updateCharCount(row) {
+      var len = $('#comment-row-' + row + ' .comment-textarea').val().length;
+      $('#comment-row-' + row + ' .comment-char-count').text(len + '/500');
+    }
+
+    function loadComments() {
+      try {
+        var saved = sessionStorage.getItem('h5_quote_comments_' + cid);
+        return saved ? JSON.parse(saved) : {};
+      } catch(e) { return {}; }
+    }
+
+    function saveComments(comments) {
+      try {
+        sessionStorage.setItem('h5_quote_comments_' + cid, JSON.stringify(comments));
+      } catch(e) {}
+    }
+
+    // ==================== 操作按钮 ====================
+    // 确认接受报价
+    $('#btn-accept').on('click', function() {
+      $('#confirm-dialog').removeClass('hidden');
+      $('body').css('overflow', 'hidden');
+    });
+
+    $('#btn-confirm-cancel, #confirm-overlay').on('click', function() {
+      $('#confirm-dialog').addClass('hidden');
+      $('body').css('overflow', '');
+    });
+
+    $('#btn-confirm-ok').on('click', function() {
+      $('#confirm-dialog').addClass('hidden');
+      $('body').css('overflow', '');
+      showToast('已确认接受报价，客服将尽快与您联系', 'success');
+    });
+
+    // 对报价有异议
+    $('#btn-dispute').on('click', function() {
+      var $area = $('#dispute-area');
+      if ($area.hasClass('hidden')) {
+        $area.removeClass('hidden');
+        $('#dispute-text').focus();
+        $(this).addClass('opacity-50');
+      } else {
+        $area.addClass('hidden');
+        $(this).removeClass('opacity-50');
+      }
+    });
+
+    $('#btn-dispute-cancel').on('click', function() {
+      $('#dispute-area').addClass('hidden');
+      $('#dispute-text').val('');
+      $('#btn-dispute').removeClass('opacity-50');
+    });
+
+    $('#btn-dispute-submit').on('click', function() {
+      var text = $.trim($('#dispute-text').val());
+      if (!text) {
+        showToast('请输入异议内容');
+        return;
+      }
+      $('#dispute-area').addClass('hidden');
+      $('#dispute-text').val('');
+      $('#btn-dispute').removeClass('opacity-50');
+      showToast('异议已提交，客服将尽快与您联系', 'success');
+    });
+
+    // ==================== Toast ====================
+    function showToast(msg, type) {
+      var $toast = $('#toast');
+      var $msg = $('#toast-msg');
+      $msg.html((type === 'success' ? '✓ ' : '') + msg);
+      $toast.removeClass('hidden');
+      clearTimeout($toast.data('timer'));
+      $toast.data('timer', setTimeout(function() {
+        $toast.addClass('hidden');
+      }, 2500));
+    }
+
+    // ==================== 视图切换 ====================
+    function applyViewMode(mode) {
+      var $app = $('#app');
+      var $options = $('#view-toggle .vt-option');
+      if (mode === 'desktop') {
+        $app.addClass('view-desktop');
+        $options.removeClass('active');
+        $options.filter('[data-view="desktop"]').addClass('active');
+      } else {
+        $app.removeClass('view-desktop');
+        $options.removeClass('active');
+        $options.filter('[data-view="mobile"]').addClass('active');
+      }
+      sessionStorage.setItem('h5_quote_view_mode', mode);
+    }
+
+    $('#view-toggle').on('click', '.vt-option', function() {
+      var mode = $(this).data('view');
+      applyViewMode(mode);
+    });
+
+    // ==================== 页面初始化 ====================
+    function init() {
+      // 恢复视图模式
+      var savedMode = sessionStorage.getItem('h5_quote_view_mode') || 'mobile';
+      applyViewMode(savedMode);
+
+      // 检查 sessionStorage 是否已有验证记录
+      var authed = sessionStorage.getItem('h5_quote_auth_' + cid);
+
+      if (authed === 'true') {
+        // 已认证，直接展示内容
+        $('#app').removeClass('gate-visible');
+        $('#password-gate').hide();
+        $('#skeleton-screen').removeClass('hidden');
+        setTimeout(function() {
+          $('#skeleton-screen').addClass('hidden');
+          renderContent();
+        }, 300);
+      } else {
+        // 未认证，显示密码门
+        $('#app').addClass('gate-visible');
+        $('#password-gate').show();
+        $('#pwd-input').focus();
+      }
+    }
+
+    init();
+  });
+  </script>
+</body>
+</html>

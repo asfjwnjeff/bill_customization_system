@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPQ 定制化账单制作</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="app">
+  <!-- Top Navigation -->
+  <nav class="top-nav">
+    <div class="logo">CPQ 报价计费系统</div>
+    <div class="nav-links">
+      <a href="/" class="active" data-nav="templates">定制化账单制作</a>
+      <a href="/bills" data-nav="bill-list">账单列表</a>
+    </div>
+    <div class="user-info">
+      <span>客服-{{ user_name }}</span>
+      <div class="avatar">{{ user_name[0] }}</div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="main-content" id="mainContent">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<!-- Save Template Modal -->
+<div class="modal-overlay" id="saveTemplateModal">
+  <div class="modal">
+    <div class="modal-header"><h3>保存为我的模板</h3><button class="btn btn-ghost btn-sm" onclick="closeModal('saveTemplateModal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>模板名称</label><input type="text" id="templateNameInput" placeholder="如：应用材料月度费用账单"></div>
+      <p style="font-size:12px;color:var(--text-muted);">保存后将出现在「我的模板」中，下次只需修改客户和周期即可复用。</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('saveTemplateModal')">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="confirmSaveTemplate()">确认保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="{{ url_for('static', filename='js/api.js') }}"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

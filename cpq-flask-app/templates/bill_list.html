@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page active" id="page-bill-list">
+  <div class="breadcrumb">
+    <span>账单管理</span> <span class="sep">></span>
+    <span>定制化账单制作</span> <span class="sep">></span>
+    <span>账单列表</span>
+  </div>
+  <div class="page-header">
+    <div>
+      <h2>账单列表</h2>
+      <p class="subtitle">管理和查看已生成的所有定制化账单</p>
+    </div>
+    <button class="btn btn-primary" onclick="navTo('/designer')">+ 新建账单</button>
+  </div>
+  <div class="card" style="margin-bottom:16px;">
+    <div class="card-body" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+      <input type="text" id="billSearch" placeholder="搜索账单名称/客户..." style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;width:200px;" oninput="filterBills()">
+      <select id="billCustomerFilter" onchange="filterBills()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;">
+        <option value="">全部客户</option>
+      </select>
+      <select id="billPeriodFilter" onchange="filterBills()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;">
+        <option value="">全部周期</option>
+      </select>
+      <select id="billStatusFilter" onchange="filterBills()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;">
+        <option value="">全部状态</option>
+        <option value="generated">已生成</option>
+        <option value="exported">已导出</option>
+      </select>
+    </div>
+  </div>
+  <div class="card">
+    <table class="data-table">
+      <thead><tr><th>账单名称</th><th>客户</th><th>周期</th><th>类型</th><th>金额合计</th><th>生成时间</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody id="billListBody">
+        <tr><td colspan="8"><div class="empty-state"><div class="icon">📋</div><h4>加载中...</h4></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/bill-list.js') }}"></script>
+{% endblock %}
